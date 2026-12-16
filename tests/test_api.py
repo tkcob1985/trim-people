@@ -1309,6 +1309,29 @@ class TestSetupScript(unittest.TestCase):
         intel_mac = sys.platform == "darwin" and platform.machine() == "x86_64"
         self.assertEqual("おすすめは 3.14" in py["detail"], sys.version_info[:2] < (3, 14) and not intel_mac)
 
+    def test_first_run_settings_are_defaults(self):
+        """初めて使うとき(0.9.226): 画面の部品の初期値と DEFAULT_SETTINGS が同じで、設定がまだ無くてもサーバーの既定値を
+        読み込んでから保存する(0.9.225 までは選択肢の一番上が保存され、音声なし・高速モデルで始まっていた)。"""
+        import re
+        page = (Path(srv.BASE) / "static" / "index.html").read_text(encoding="utf-8")
+        checked = 0
+        for key, want in srv.DEFAULT_SETTINGS.items():
+            sel = re.search(rf'<select id="{key}"[^>]*>(.*?)</select>', page, re.S)
+            rng = re.search(rf'<input type="range" id="{key}"[^>]*>', page)
+            if sel:
+                opts = re.findall(r'<option value="([^"]*)"([^>]*)>', sel.group(1))
+                got = next((v for v, a in opts if re.search(r"\bselected\b", a)), opts[0][0])
+                self.assertEqual(got, str(want), f"画面の {key} の初期値が既定と違う")
+            elif rng:
+                got = re.search(r'\bvalue="([^"]*)"', rng.group(0)).group(1)
+                self.assertEqual(float(got), float(want), f"画面の {key} の初期値が既定と違う")
+            else:
+                continue
+            checked += 1
+        self.assertGreater(checked, 15)
+        load = page[page.index("async function loadSettings()"):page.index("addEventListener('focus', loadSettings)")]
+        self.assertLess(load.index("applySettings(s);"), load.index("if (first)"))   # 読み込んでから保存
+
     def test_health_info_is_not_warning(self):
         """環境チェックの「お知らせ」: 未ダウンロードのモデルと、Mac で使えない「読み込みに GPU」は ⚠ に数えない。
         Windows などで読み込みに GPU が使えないとき・GPU で検出できないときは、これまでどおり ⚠。"""

@@ -312,7 +312,7 @@ button.tp-press { animation: tp-press .4s ease-out; }
 <h3 id="export-modes">書き出しの 2 つの方法</h3>
 <div class="ui-row"><img class="ui-shot" src="/static/manual/ui-copymode.webp" width="387" height="93" loading="lazy" alt="「高速モード(再エンコードなし)」のチェックと説明"></div>
 <table>
-  <tr><th></th><th>高速モード(既定・おすすめ)</th><th>標準モード(圧縮し直す)</th></tr>
+  <tr><th></th><th>高速モード(おすすめ)</th><th>標準モード(圧縮し直す)</th></tr>
   <tr><td class="k">画質</td><td>元の録画のまま(劣化なし)</td><td>設定しだい(画質の値・ビットレート)</td></tr>
   <tr><td class="k">速さ</td><td>とても速い。30 分の録画から 23 分を書き出して 76 秒(M2 の Mac、壊れた箇所の確認を含む)</td><td>遅い。元が 1440p の H.265 なら、40 秒ぶんに 17〜35 秒(M2 の Mac、CPU)</td></tr>
   <tr><td class="k">切れ目</td><td>キーフレーム(単独で絵になるコマ)に合わせるので、区間の前後が少し長くなる(録画のキーフレームの間隔ぶん。試した屋外のカメラでは約 1 秒)</td><td>指定した位置で正確に切れる</td></tr>
@@ -321,7 +321,7 @@ button.tp-press { animation: tp-press .4s ease-out; }
   <tr><td class="k">音声</td><td>AAC はそのまま。MP4 に入らない形式(監視カメラに多い G.711 など)は AAC に変換</td><td>指定のビットレートの AAC</td></tr>
   <tr><td class="k">ファイルの大きさ</td><td>元の録画とほぼ同じ割合(残した時間ぶん)</td><td>設定で小さくできる</td></tr>
 </table>
-<div class="tip">普段は <b>高速モード</b> がおすすめです。標準モードは、切れ目を正確にしたいとき、ファイルを小さくしたいとき、H.265 を再生できない機器向けに H.264 にしたいときに使います。</div>
+<div class="tip">普段は <b>高速モード</b> がおすすめです(最初は標準モードになっているので、「高速モード」にチェックを入れてください)。標準モードは、切れ目を正確にしたいとき、ファイルを小さくしたいとき、H.265 を再生できない機器向けに H.264 にしたいときに使います。</div>
 
 <h3 id="export-device">標準モードの装置(CPU / GPU)</h3>
 <div class="ui-row"><img class="ui-shot" src="/static/manual/ui-enchw.webp" width="387" height="65" loading="lazy" alt="「圧縮に使う装置」の選択(CPU / GPU)"></div>

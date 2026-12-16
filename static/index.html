@@ -843,7 +843,7 @@ button.tp-press { animation: tp-press .4s ease-out; }
   <form method="dialog">
     <div class="hd-row"><h3 style="margin:0">動作環境のチェック</h3><span class="sp"></span>
       <button type="button" id="healthRe">もう一度調べる</button><button value="cancel" class="primary">閉じる</button></div>
-    <div class="hint" style="margin:8px 0">✓ 問題なし ・ ⚠ 使えるが一部の機能が使えない/注意 ・ ✕ 必要なものが足りない(使えません)</div>
+    <div class="hint" style="margin:8px 0">✓ 問題なし ・ ⓘ お知らせ(そのままで問題ありません) ・ ⚠ 使えるが一部の機能が使えない/注意 ・ ✕ 必要なものが足りない(使えません)</div>
     <table class="htab"><tbody id="healthBody"><tr><td>調べています…</td></tr></tbody></table>
     <h3 style="margin:16px 0 4px">自動テスト</h3>
     <div class="hint" style="margin:0 0 6px">このツールの区間の計算・書き出し・破損チェックなどが正しく動くかを、その場で作る試験用の動画で確かめます(数秒。録画・設定・処理キューには触れません)。プログラムを更新したあとの確認に</div>
@@ -1267,7 +1267,7 @@ button.tp-press { animation: tp-press .4s ease-out; }
     <div class="f wide"><label>モデル</label>
       <select id="model">
         <option value="yolo26n.pt" title="yolo26n">高速 ― 速いが見逃しやすい</option>
-        <option value="yolo26s.pt" title="yolo26s">標準 ― バランス型</option>
+        <option value="yolo26s.pt" title="yolo26s" selected>標準 ― バランス型</option>
         <option value="yolo26m.pt" title="yolo26m">高精度 ― 遅いが見逃しにくい</option>
       </select>
       <div class="hint" id="modelDesc" style="margin:4px 0 0"></div></div>
@@ -1387,7 +1387,7 @@ button.tp-press { animation: tp-press .4s ease-out; }
         <div class="hint" id="encHHint" style="margin:2px 0 0"></div></div>
     </div>
     <div class="f"><label>音声</label>
-      <select id="audio_br"><option value="0">なし</option><option value="32">32 kbps</option><option value="48">48 kbps</option><option value="64">64 kbps</option><option value="96">96 kbps</option><option value="128">128 kbps</option></select>
+      <select id="audio_br"><option value="0">なし</option><option value="32">32 kbps</option><option value="48">48 kbps</option><option value="64" selected>64 kbps</option><option value="96">96 kbps</option><option value="128">128 kbps</option></select>
       <div class="hint" style="margin:2px 0 0">監視カメラの音声(8kHz・モノラル)なら 32〜48kbps で十分です。高速モードでは、MP4 にそのまま入る音声(AAC など)は元のままコピーします</div></div>
     <div class="f"><label for="exists">同じ名前のファイルがあるとき</label>
       <select id="exists"><option value="overwrite">上書きする</option><option value="rename">名前を変えて保存(_2, _3 …)</option></select>
@@ -1874,12 +1874,15 @@ async function loadSettings() {
   if (Date.now() - dlgClosedAt < 2000) return;
   try {
     const s = await api('/api/settings');
-    if (!s.saved) { settingsReady = true; saveSettings(); return; }   // 初回: ブラウザの値をサーバーへ移す
+    // 初めて使うとき(config.json に設定がまだ無い)も、サーバーの既定値(DEFAULT_SETTINGS)を読み込む。0.9.225 までは画面の
+    // 選択肢の一番上の値を保存していて、音声が「なし」・モデルが「高速」で始まっていた(0.9.226)
+    const first = !s.saved;
     settingsReady = false;
     if (pinActive()) {   // 📌 の動画を選んでいる間: ふだんの値は控えに入れ、右パネルはその動画の値のまま(0.9.197)
       state.pinSaved = pickKeys(s, PIN_KEYS);
       applySettings(Object.fromEntries(Object.entries(s).filter(([k]) => !PIN_KEYS.includes(k))));
     } else applySettings(s);
+    if (first) { settingsReady = true; saveSettings(); }
   } catch {}
   settingsReady = true;
   loadPresets();
