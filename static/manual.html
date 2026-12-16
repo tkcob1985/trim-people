@@ -1,0 +1,695 @@
+<!doctype html>
+<!-- 監視カメラデータ削減  Copyright (C) 2026 karry(tkcob)
+     SPDX-License-Identifier: AGPL-3.0-or-later  (全文は LICENSE。このプログラムは無保証です) -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/static/font-size.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使い方マニュアル — 監視カメラデータ削減</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #eef0f3; --line: #dde1e6;
+  --shot-mat: #c9d1db; --shot-edge: #8d98a6;
+  --text: #1c2026; --muted: #69727d; --accent: #1f9d55; --accent-soft: #d6f2e1;
+  --warn: #c2410c; --warn-soft: #fde7d9; --run: #2563eb; --run-soft: #dbe7fd; --damage: #7c3aed; --tl-damage: #c026d3;
+  --re: #c2410c; --re-soft: #fff1e8; --inst: #15803d; --inst-soft: #eaf7ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --panel: #1a1e24; --panel-2: #222830; --line: #2e353f;
+    --shot-mat: #2a313b; --shot-edge: #46505d;
+    --text: #e6e9ed; --muted: #8b95a1; --accent: #34d399; --accent-soft: #123b2b;
+    --warn: #fb923c; --warn-soft: #3b2414; --run: #60a5fa; --run-soft: #17294a; --damage: #a78bfa; --tl-damage: #f0abfc;
+    --re: #fb923c; --re-soft: #2a1b12; --inst: #34d399; --inst-soft: #11261d;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: calc(15px * var(--fs, 1))/1.8 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+.wrap { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; }
+nav { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow: auto; font-size: calc(14px * var(--fs, 1)); }
+nav b { display: block; margin: 0 0 8px; font-size: calc(15px * var(--fs, 1)); }
+/* 本文のリンク(0.9.110): ブラウザの既定(青・訪れたら紫)はダークモードで背景に溶け込んだので、明るさがモードに合う --run に(ユーザー指摘) */
+a, a:visited { color: var(--run); }
+nav a, nav a:visited { display: block; padding: 3px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+nav a:hover { background: var(--panel-2); color: var(--text); }
+nav a.sub { padding-left: 20px; font-size: calc(13px * var(--fs, 1)); }
+/* 今読んでいる所(0.9.118、ユーザー指定)。スクロールに合わせて目次の項目を明るくする */
+nav a.on, nav a.on:visited { background: var(--run-soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--run); }
+main { min-width: 0; }
+/* 本文の見出しを約 1.5 倍に(0.9.134、ユーザー指定。左の目次はそのまま) */
+h1 { font-size: calc(39px * var(--fs, 1)); line-height: 1.3; margin: 0 0 6px; }
+h2 { font-size: calc(30px * var(--fs, 1)); line-height: 1.35; margin: 44px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: calc(24px * var(--fs, 1)); line-height: 1.4; margin: 28px 0 8px; }
+p { margin: 8px 0; }
+.lead { color: var(--muted); margin-bottom: 20px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 12px 0; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 12px 0; }
+.steps > li { counter-increment: s; position: relative; padding: 10px 14px 10px 52px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.steps > li::before { content: counter(s); position: absolute; left: 14px; top: 10px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-weight: 700; text-align: center; line-height: 26px; font-size: calc(14px * var(--fs, 1)); }
+/* 画面の部品を切り出した画像(0.9.118、ユーザー指定)。実際の大きさで出す。作り方は SPEC の「マニュアルの画像」(manual_shots/) */
+/* 0.9.158: 明るい画面では、画像の地(明るいモードの画面)とマニュアルの地が同じような色で境目が分かりにくかった(ユーザーの指摘)。
+   画像の周りに少し濃い色の台紙(padding の地)と濃い枠を付けて、画面の切り抜きだと分かるようにする。暗い画面では台紙を控えめに */
+img.ui-shot { display: block; box-sizing: content-box; max-width: calc(100% - 18px); height: auto; margin: 6px 0 2px; padding: 8px;
+  background: var(--shot-mat); border: 1px solid var(--shot-edge); border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.ui-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+/* マニュアルの画像(0.9.117)。説明は画像に入れず、下の文字(figcaption)に書く(自動翻訳のため) */
+figure.shot { margin: 12px 0 16px; }
+figure.shot img { display: block; width: 100%; max-width: 760px; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+figure.shot figcaption { font-size: calc(13px * var(--fs, 1)); color: var(--muted); margin-top: 6px; max-width: 760px; }
+/* 画面の部品の画像の注意書き(0.9.195。既定の色で撮ったことなど) */
+.shotnote { font-size: calc(13px * var(--fs, 1)); color: var(--muted); margin: 4px 0 10px; }
+.tip { border-left: 4px solid var(--run); background: var(--run-soft); padding: 8px 14px; border-radius: 6px; margin: 12px 0; }
+.warn { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 8px 14px; border-radius: 6px; margin: 12px 0; }
+kbd, .ui { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+  background: var(--panel); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; background: var(--panel); border-radius: 10px; overflow: hidden; font-size: calc(14px * var(--fs, 1)); }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { background: var(--panel-2); font-weight: 600; white-space: nowrap; }
+td.k { white-space: nowrap; font-weight: 600; width: 1%; }
+/* 困ったとき(0.9.157): 「こんなとき」は長い文もあるので折り返して幅を決める(折り返さないと「どうする」が狭くなる) */
+table.trouble td.k { white-space: normal; width: 30%; }
+.zone-re { color: var(--re); font-weight: 600; } .zone-inst { color: var(--inst); font-weight: 600; }
+.top { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+.top a { color: var(--run); }
+button.tour { background: var(--run); color: #fff; border: 1px solid var(--run); border-radius: 6px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+@media (prefers-color-scheme: dark) { button.tour { color: #0b1220; } }
+/* 手順の番号の丸も、ダークモードでは地が明るい緑なので文字を暗く(0.9.101) */
+@media (prefers-color-scheme: dark) { .steps > li::before { color: #0b1220; } }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } }
+/* かんたん版 / くわしい版の切り替え(0.9.83)。選んでいる方は青の塗りつぶし、選んでいない方は白地 + 濃い枠 */
+.mode { display: inline-flex; border: 1px solid var(--run); border-radius: 8px; overflow: hidden; margin: 14px 0 4px; }
+.mode button { border: 0; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; padding: 7px 18px; cursor: pointer; }
+.mode button + button { border-left: 1px solid var(--run); }
+.mode button[aria-pressed="true"] { background: var(--run); color: #fff; }
+@media (prefers-color-scheme: dark) { .mode button[aria-pressed="true"] { color: #0b1220; } }
+.modehint { color: var(--muted); font-size: calc(13px * var(--fs, 1)); margin: 0 0 8px; }
+[hidden] { display: none !important; }
+.more { font-size: calc(13px * var(--fs, 1)); }
+.more a { color: var(--run); }
+.easy .steps > li { padding-bottom: 12px; }
+.easy .steps > li p { margin: 4px 0 0; }
+/* かんたん版の「全体の流れ」の図(0.9.210、ユーザー指定)。画像にせず HTML で描く(自動翻訳・明るさ・文字の大きさに合わせるため)。
+   広い画面では左から右、狭い画面では上から下に並べる */
+.flow { margin: 12px 0 16px; line-height: 1.5; }
+.flow .grp { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 14px 16px; }
+.flow .grp > b { display: inline-block; font-size: calc(13px * var(--fs, 1)); color: var(--muted); margin-bottom: 8px; }
+.flow .line { display: flex; align-items: flex-start; gap: 6px; }
+.flow .node { flex: 1 1 0; min-width: 0; min-height: calc(92px * var(--fs, 1)); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  padding: 8px 10px; border: 2px solid var(--run); border-radius: 10px; background: var(--run-soft); color: var(--text); text-decoration: none; }
+.flow a.node:visited { color: var(--text); } .flow a.node:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--run) 35%, transparent); }
+.flow .node strong { font-size: calc(15px * var(--fs, 1)); } .flow .node small { font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+.flow .node.goal { border-color: var(--accent); background: var(--accent-soft); }
+.flow .node.fix { min-height: 0; border-color: var(--warn); background: var(--panel); flex: none; }
+.flow .ask { flex: 1.5 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; }
+.flow .q { min-height: calc(92px * var(--fs, 1)); display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 8px 15%; background: var(--warn-soft);
+  clip-path: polygon(13% 0, 87% 0, 100% 50%, 87% 100%, 13% 100%, 0 50%); }
+.flow .q strong { font-size: calc(15px * var(--fs, 1)); } .flow .q small { font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+.flow .ar { flex: none; align-self: flex-start; min-height: calc(92px * var(--fs, 1)); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.flow .ar i { font-style: normal; font-size: calc(22px * var(--fs, 1)); line-height: 1; color: var(--run); }
+.flow .ar .v { display: none; }
+.flow .down { text-align: center; font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--muted); padding: 4px 0; }
+.flow .down i { font-style: normal; font-size: calc(22px * var(--fs, 1)); line-height: 1; color: var(--run); vertical-align: middle; }
+.flow .down.no { display: flex; justify-content: space-evenly; gap: 8px; } .flow .down.no i { color: var(--warn); }
+/* 長い録画 → 短い動画 の絵 */
+.flow .bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: center; margin-top: 14px; font-size: calc(13px * var(--fs, 1)); }
+.flow .bar { display: flex; height: 18px; border-radius: 5px; overflow: hidden; background: var(--shot-edge); }
+.flow .bar i { background: var(--accent); } .flow .bar.out { width: 24%; gap: 2px; background: var(--panel); } .flow .bar.out i { flex: 1; }
+.flow .bar + span, .flow .bars p { margin: 0; } .flow .bars p { grid-column: 2; color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.flow .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 0; }
+@media (max-width: 980px) {
+  .flow .line { flex-direction: column; align-items: stretch; }
+  .flow .node, .flow .ask { flex: none; } .flow .node, .flow .q { min-height: 0; }
+  .flow .ar { align-self: center; min-height: 0; } .flow .ar .h { display: none; } .flow .ar .v { display: inline; }
+}
+/* 押した手ごたえ(0.9.75、ユーザー指定「押したのかがわかりにくい」): 押している間は少し沈んで暗くなり、
+   押した瞬間に青い輪が広がる(輪は script の tp-press。短く押しても見えるように) */
+button { transition: transform .08s, filter .08s, box-shadow .08s; }
+button:active:not(:disabled) { transform: translateY(1px) scale(.95); filter: brightness(.85); border-color: var(--run);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.35); transition-duration: 0s; }
+button.tp-press { animation: tp-press .4s ease-out; }
+@keyframes tp-press { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--run) 60%, transparent); }
+  to { box-shadow: 0 0 0 7px color-mix(in srgb, var(--run) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { button.tp-press { animation: none; } button:active:not(:disabled) { transform: none; } }
+</style>
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+<nav id="toc"><b>目次</b></nav>
+<main>
+<h1>使い方マニュアル</h1>
+<p class="lead" style="margin:0"><span id="ver"></span>(<a href="/changes" target="tp_changes">変更履歴</a>。画面左上のタイトルの右のバージョンを押しても開けます ・ <a href="/terms" target="tp_terms">利用規約</a>)</p>
+<p class="lead">監視カメラの録画から、人が写っていない場面を自動で取り除き、人が写っている場面だけの短い動画を作るツールです。</p>
+<div class="mode" role="group" aria-label="マニュアルの種類"><button type="button" data-mode="easy" aria-pressed="true">かんたん版</button><button type="button" data-mode="full" aria-pressed="false">くわしい版</button></div>
+<p class="modehint" id="modeHint"></p>
+<div class="top"><button class="tour" id="tourBtn">🎓 画面で操作を案内するチュートリアルを始める</button></div>
+
+<!-- かんたん版(0.9.83、ユーザー指定「長いと初心者は挫折するので、簡易版か詳細版かを選んで見れるといい」):
+     初めての人が 1〜2 画面で読み切れる量。詳しいことは「くわしく」のリンクでくわしい版の該当の節へ -->
+<div id="easy" class="easy">
+<h2 id="e-what">このツールでできること</h2>
+<p>監視カメラの長い録画から、<b>人が写っている場面だけを残した短い動画</b>を作ります。AI が録画を調べるので、録画を全部見る必要はありません。録画はこの PC の中だけで処理し、インターネットには送りません。クラウドのサービスやアカウントも要りません。元の録画は変更しません。<span class="more"><a href="#privacy" data-full>くわしく</a></span></p>
+
+<h2 id="e-flow">全体の流れ</h2>
+<div class="flow">
+  <div class="grp"><b>最初に 1 回だけ</b>
+    <div class="line">
+      <a class="node" href="#e-s1"><strong>1. 画面を開く</strong><small>start を実行</small></a>
+      <span class="ar" aria-hidden="true"><i class="h">→</i><i class="v">↓</i></span>
+      <a class="node" href="#e-s2"><strong>2. フォルダを選ぶ</strong><small>録画が入っている所</small></a>
+      <span class="ar" aria-hidden="true"><i class="h">→</i><i class="v">↓</i></span>
+      <a class="node" href="#e-s3"><strong>3. おまかせ設定を押す</strong><small>屋内か屋外</small></a>
+    </div>
+  </div>
+  <div class="down" aria-hidden="true"><i>↓</i></div>
+  <div class="grp"><b>録画ごとに</b>
+    <div class="line">
+      <a class="node" href="#e-s4"><strong>4. 解析する</strong><small>AI が人を探す</small></a>
+      <span class="ar" aria-hidden="true"><i class="h">→</i><i class="v">↓</i></span>
+      <div class="ask">
+        <div class="q"><strong>残す場面は<br>合っている？</strong><small>緑の所を確かめる</small></div>
+        <div class="down no"><span>いいえ <i aria-hidden="true">↓</i></span><span><i aria-hidden="true">↑</i> もう一度確かめる</span></div>
+        <a class="node fix" href="#e-handy"><strong>調整する</strong><small>しきい値・無視する範囲<br>(解析し直さなくてよい)</small></a>
+      </div>
+      <span class="ar"><span class="h">はい</span><span class="v">合っていたら</span><i class="h" aria-hidden="true">→</i><i class="v" aria-hidden="true">↓</i></span>
+      <a class="node" href="#e-s5"><strong>5. 書き出す</strong><small>ボタンを押して待つ</small></a>
+      <span class="ar" aria-hidden="true"><i class="h">→</i><i class="v">↓</i></span>
+      <div class="node goal"><strong>できあがり</strong><small>人がいる場面だけの<br>短い動画</small></div>
+    </div>
+    <div class="bars">
+      <span>元の録画</span><div class="bar" aria-hidden="true"><i style="margin-left:12%;width:7%"></i><i style="margin-left:26%;width:11%"></i><i style="margin-left:22%;width:6%"></i></div>
+      <span>できた動画</span><div class="bar out" aria-hidden="true"><i style="flex:7"></i><i style="flex:11"></i><i style="flex:6"></i></div>
+      <p><span class="sw" style="background:var(--accent)"></span>人がいる場面　<span class="sw" style="background:var(--shot-edge)"></span>人がいない場面(取り除く)。元の録画はそのまま残ります</p>
+    </div>
+  </div>
+</div>
+<p class="more">2 回目からは、画面を開けばすぐ「録画ごとに」から始められます。図の 1〜5 を押すと、その手順の説明へ移ります。</p>
+
+<h2 id="e-steps">使い方(5 つの手順)</h2>
+<ol class="steps">
+  <li id="e-s1"><b>画面を開く</b>
+    <p>ツールのフォルダの中の <code>Windows</code> フォルダにある <code>start.bat</code>(Mac は <code>Mac</code> フォルダの <code>start.command</code>)を実行すると、ブラウザに画面が開きます。起動・停止・準備のファイル(start・stop・setup)は、どれもこの <code>Windows</code> / <code>Mac</code> フォルダにあります。ブラウザは <b>Chrome か Edge</b> をおすすめします(Safari は非推奨)。</p></li>
+  <li id="e-s2"><b>録画のフォルダを選ぶ</b>
+    <p>画面上部の <span class="ui">⚙️ 詳細設定</span> を押し、いちばん上の「フォルダ」の欄で録画が入っているフォルダを選んで、<span class="ui">フォルダを切り替える</span> を押します。左に録画の一覧が出ます。</p>
+    <img class="ui-shot" src="/static/manual/ui-folder.webp" width="628" height="301" loading="lazy" alt="詳細設定の「フォルダ」の欄。動画フォルダ・出力フォルダの入力欄と「選ぶ」ボタン、「フォルダを切り替える」ボタン"></li>
+  <li id="e-s3"><b>おまかせ設定を押す</b>
+    <p>右の上の <span class="ui">✨ おまかせ(屋内)</span> か <span class="ui">✨ おまかせ(屋外)</span> を押します。実際の監視カメラの録画で決めた、おすすめの設定になります。屋外は、小さな物や影を人と間違えにくくします。</p>
+    <img class="ui-shot" src="/static/manual/ui-omakase.webp" width="254" height="34" loading="lazy" alt="「おまかせ(屋内)」「おまかせ(屋外)」のボタン"></li>
+  <li id="e-s4"><b>解析する</b>
+    <p>左の一覧で録画を選び、右の <span class="ui">この動画を解析</span> を押します。たくさんあるときは、フォルダの行の <span class="ui">解析</span> でまとめて予約できます。進み具合と残り時間は、左下の「処理キュー」に出ます。</p>
+    <div class="ui-row"><img class="ui-shot" src="/static/manual/ui-tree.webp" width="457" height="188" loading="lazy" alt="左の録画の一覧。フォルダの行に「解析」「書き出し」のボタンがある"><img class="ui-shot" src="/static/manual/ui-analyze.webp" width="387" height="47" loading="lazy" alt="右の「この動画を解析」ボタン"></div></li>
+  <li id="e-s5"><b>確かめて、書き出す</b>
+    <p>解析が終わると、中央のタイムラインに残す場面が <b style="color:var(--accent)">緑</b> で出ます(タイムラインの色は、下の色の説明を押すと好みの色に変えられます)。<span class="ui">削減後をプレビュー</span> にチェックすると、残す場面だけを続けて見られます。よければ <span class="ui">この動画を書き出す</span> を押すと、出力フォルダ(最初は録画のフォルダの中の <code>trimmed</code>)に、人がいる場面だけの動画ができます。</p>
+    <figure class="shot"><img src="/static/manual/preview-play.webp" width="480" height="633" loading="lazy" style="max-width:480px"
+      alt="プレビューを再生している画面。公園の道を犬と歩く人が通り、人が緑の枠、犬が青い枠で囲まれる。下のタイムラインでは、人と犬がいる間に白い棒が並び、再生位置の線が進む">
+      <figcaption><b>再生すると、見つけた人や動物が枠で囲まれます</b>。下の白い棒は、人や動物を見つけた所です。短い動画なので、前後に残す秒数を含めると全体が残す場面(緑)になっています。(映像の素材: <a href="https://www.pexels.com/ja-jp/video/9632447/" target="_blank" rel="noopener">Pexels</a>。切り抜きなどの加工をしています)</figcaption></figure>
+    <div class="ui-row"><img class="ui-shot" src="/static/manual/ui-controls.webp" width="458" height="37" loading="lazy" alt="プレイヤーの下の「人物の枠を表示」「削減後をプレビュー」のチェック"><img class="ui-shot" src="/static/manual/ui-export.webp" width="387" height="47" loading="lazy" alt="右の「この動画を書き出す」ボタン"></div></li>
+</ol>
+<div class="tip">画面の各部分を順に案内する <b>チュートリアル</b>(上のボタン、または画面上部の <span class="ui">🎓 チュートリアル</span>)もあります。設定の名前の横の <span class="ui">?</span> を押すと、その設定の説明が出ます。</div>
+
+<h2 id="e-handy">覚えておくと便利なこと</h2>
+<ul>
+  <li><b>人がいるのに消える / いないのに残る</b>: 右の検出対象の「人」の横のスライダー(信頼度しきい値)を下げる(見逃しが減る)/ 上げる(間違いが減る)。すぐ結果が変わるので、解析し直す必要はありません。<span class="more"><a href="#check" data-full>くわしく</a></span></li>
+  <li><b>置物やポスターがいつも「人」と判定される</b>: 右の <span class="ui">無視する範囲</span> の「範囲を描く」で、その物だけを小さく囲みます。しきい値を上げずに、その誤検出だけを外せます。<span class="more"><a href="#roi_ex" data-full>くわしく</a></span></li>
+  <li><b>毎日増える録画を自動で処理する</b>: 左の枠のいちばん上(通常モードの上)の <span class="ui">自動処理の設定</span> でオンにすると、増えた録画を見つけて自動で解析(書き出しまでも)します。<span class="more"><a href="#auto" data-full>くわしく</a></span></li>
+  <li><b>PC をほかの作業に使いたい</b>: 処理キューの <span class="ui">⏸ 一時停止</span> で止め、<span class="ui">▶ 再開</span> で続きから処理します。</li>
+</ul>
+
+<h2 id="e-trouble">困ったとき</h2>
+<table class="trouble">
+  <tr><th>こんなとき</th><th>どうする</th></tr>
+  <tr><td class="k">画面が開かない</td><td>ツールが止まっています。<code>start.bat</code>(Mac は <code>start.command</code>)を実行してください</td></tr>
+  <tr><td class="k">動画が再生できない</td><td>Chrome か Edge で開いてください。Windows では「HEVC ビデオ拡張機能」が要ることがあります</td></tr>
+  <tr><td class="k">解析が遅い</td><td>ノート PC は電源につなぎ、省電力の設定をオフに。右の <span class="ui">⏱ この動画で速さを測る</span> で、この PC でいちばん速い設定を選べます</td></tr>
+  <tr><td class="k">「⚠ 再起動が必要です」と出る</td><td>処理が止まっているときに、画面右上の <span class="ui">⟳ 再起動</span> を押してください</td></tr>
+  <tr><td class="k">「⚠ setup.bat(Mac は setup.command)をもう一度実行してください」と出る</td><td>新しい版で部品が変わりました。処理が止まっているときに <code>stop.bat</code>(Mac は <code>stop.command</code>)でツールを止め、<code>setup.bat</code>(Mac は <code>setup.command</code>)を実行してから、<code>start.bat</code>(Mac は <code>start.command</code>)で起動してください</td></tr>
+  <tr><td class="k">3.14 を入れたのに、<span class="ui">環境チェック</span> の Python が古い版のまま</td><td>準備(setup)は、<code>.venv</code> フォルダを作ったときの Python を使い続けます。まず PowerShell で <code translate="no">py -0p</code> を実行し、一覧に 3.14 が出るか確かめてください(出なければ 3.14 が入っていません。python.org から入れ直し、最初の画面で「Add python.exe to PATH」にチェック)。出たら、処理が止まっているときに <code>stop.bat</code> でツールを止め、ツールのフォルダの <code translate="no">.venv</code> フォルダを削除して <code>setup.bat</code> を実行します。最初に <code translate="no">Using: py -3.14</code> と出れば切り替わります。3.14 が見つからないときや、<code translate="no">.venv</code> が古い版のときは、setup の最初と最後に英語の案内(Note)が出ます(Mac は <code>stop.command</code>・<code>setup.command</code>。Intel の Mac は 3.12 だけ)</td></tr>
+  <tr><td class="k">start.bat(Mac は start.command)で「<span translate="no">The Python that .venv was made with cannot be found</span>」と出て、画面が開かない</td><td>ツールの部品を入れた <code translate="no">.venv</code> フォルダは、作ったときの Python を使います。その Python を消したり入れ替えたりすると、ツールが起動できなくなります。ツールのフォルダの <code translate="no">.venv</code> フォルダを削除して <code>setup.bat</code>(Mac は <code>setup.command</code>)を実行し、もう一度 <code>start.bat</code> で起動してください。録画・解析結果・設定は消えません。Python が 1 つも入っていなければ、先に python.org から入れてください(おすすめは 3.14。入っている版は PowerShell の <code translate="no">py -0p</code> で確かめられます)</td></tr>
+  <tr><td class="k">ちゃんと動いているか不安</td><td>画面上部の <span class="ui">環境チェック</span> で、必要な部品と、正しく動くか(自動テスト)を確かめられます</td></tr>
+</table>
+<p class="more">ほかの困ったときは <a href="#trouble" data-full>くわしい版の「困ったとき」</a>へ。書き出しの形式・画質、連結書き出し、検出する範囲、設定の項目ごとの説明なども <a href="#features" data-full>くわしい版</a> にあります。</p>
+</div>
+
+<!-- くわしい版(すべての説明) -->
+<div id="full" hidden>
+
+<h2 id="start">はじめに</h2>
+<p>長い録画を全部見なくても、人がいた場面だけを短時間で確認できるようにします。動画はこの PC の中だけで処理し、インターネットには送りません。</p>
+<div class="card">
+  <b>大まかな流れ</b>
+  <ol class="steps">
+    <li><b>動画フォルダを選ぶ</b> — 録画が入っているフォルダを選びます</li>
+    <li><b>解析する</b> — AI が録画を調べ、人が写っている時間を記録します(30 分の録画で数十秒〜数分)</li>
+    <li><b>確かめて調整する</b> — タイムラインと一覧で、残す場面・消える場面を確認します。調整は解析し直さずにすぐ反映されます</li>
+    <li><b>書き出す</b> — 人がいる場面だけをつないだ動画を作ります</li>
+  </ol>
+</div>
+<div class="tip">迷ったら、右パネルの <span class="ui">✨ おまかせ(屋内)</span> か <span class="ui">✨ おまかせ(屋外)</span> を押してから解析してください。実際の監視カメラ映像で決めたおすすめの値になります。</div>
+
+<h2 id="screen">画面の見方</h2>
+<table>
+  <tr><th>場所</th><th>役割</th></tr>
+  <tr><td class="k">上部</td><td><span class="ui">動画を開く</span>・<span class="ui">出力を開く</span>(フォルダを開く。ボタンの中のバーはそのドライブの空き容量で、緑が空き・赤が使用中。空きが 20 GiB 未満で枠が橙、5 GiB 未満で赤。カーソルを合わせると場所と残りの量)、<span class="ui">環境チェック</span>(必要な部品と自動テスト。足りない物や注意があるとボタンに ⚠ / ✕ が付きます。表の ⓘ はお知らせで、そのままで問題ありません)、<span class="ui">📋 ログ</span>(エラーの報告用の記録)、<span class="ui">⚙️ 詳細設定</span>(フォルダの変更、動物・乗り物として数える種類、ログ、設定の持ち運び)、<span class="ui">📖 マニュアル</span>、<span class="ui">🎓 チュートリアル</span>(画面の幅が狭いときは、この 5 つを「環境」「ログ」「設定」「使い方」「チュート」の短い名前にし、さらに狭いと絵文字も消します)、サーバーの状態</td></tr>
+  <tr><td class="k">左</td><td>フォルダと動画の一覧(ツリー)。チェックを付けてまとめて予約。その下に処理キュー(処理の順番待ち)と自動処理の状態</td></tr>
+  <tr><td class="k">中央</td><td>選んだ動画の名前と情報(解像度・圧縮の形式・コマの速さ・ビットレート・音声・長さ・大きさ・記録の日時。項目にカーソルを合わせると説明)、プレイヤー、タイムライン、破損・コマの速さのチェック、統計、残す区間、削除される部分の確認</td></tr>
+  <tr><td class="k">右</td><td>設定。<span class="zone-re">橙の枠</span> = 変えると再解析が必要、<span class="zone-inst">緑の枠</span> = すぐ反映。その下に書き出しの設定。右の枠が広いとき(既定の幅)は、橙と緑の枠の項目を 2 列に並べます(狭くすると 1 列)</td></tr>
+</table>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-open.webp" width="252" height="57" loading="lazy" alt="画面上部の「動画を開く」「出力を開く」ボタン。それぞれの中に、そのドライブの空き容量のバー(緑が空き・赤が使用中)"></div>
+<p>設定項目の名前の横の <span class="ui">?</span> にカーソルを合わせると短い説明、クリックすると詳しい説明が出ます。</p>
+<p>左・右の枠の幅は、中央との境目をドラッグすると変えられます(ダブルクリックで元の幅。このブラウザに覚えます)。画面の幅が狭いとき(1100 ピクセル未満)は、縦に並ぶので変えられません。</p>
+
+<h2 id="basic">基本の使い方</h2>
+<h3 id="folder">1. 動画フォルダを選ぶ</h3>
+<p>上部の <span class="ui">⚙️ 詳細設定</span> を押し、いちばん上の「フォルダ」の欄で、録画が入っているフォルダ(<span class="ui">選ぶ</span> で選ぶか、場所を入力)と出力フォルダを決めて、<span class="ui">フォルダを切り替える</span> を押します(サブフォルダの中も対象。ただし名前が「.」または「@」で始まるフォルダは読み込みません)。NAS(ネットワーク上の保存先)のフォルダも選べます(Synology の <code translate="no">@SSRECMETA</code> など、NAS が自動で作る「@」で始まる管理用のフォルダは読まないので、録画が多くてもすぐ切り替わります)。動画がとても多いと一覧の読み込みに時間がかかります。その間は「フォルダを切り替える」の横に、読み込んだフォルダ・動画の数が出て、終わるまで窓を閉じられません。画面を開いたとき(サーバーを再起動したあとも)も、一覧の読み込みに時間がかかるときは、画面が暗くなって読み込みの進み具合が出ます。前に読んだことのあるフォルダなら、そのときの動画の本数から、残りの時間の見込み(「残り 約 ○ 秒」)も出ます(目安です)。書き出した動画は、既定で動画フォルダの中の <code>trimmed</code> フォルダに、元と同じフォルダ構成で保存されます。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-folder.webp" width="628" height="301" loading="lazy" alt="詳細設定の「フォルダ」の欄。動画フォルダ・出力フォルダの入力欄と「選ぶ」ボタン、「フォルダを切り替える」ボタン"></div>
+<h3 id="analyze">2. 解析する</h3>
+<p>左の一覧で動画を選び(選んでプレビューに出している動画は、一覧で青く表示されます)、右の <span class="ui">この動画を解析</span> を押します。たくさんあるときは、一覧のチェックボックスで選んで <span class="ui">選択を解析予約</span>、またはフォルダの <span class="ui">解析</span> でフォルダごと予約できます。<span class="ui">未解析</span> を押すと、まだ解析していない動画だけにチェックが付きます。解析済みの動画は、<span class="ui">解析済み・出力済みのファイルもやり直す</span> にチェックを入れたときだけ解析し直します(フォルダでも選択でも同じ。右の <span class="ui">この動画を解析</span> は、いつも解析し直します)。書き出した後に解析結果が要らなければ、動画を選んで <span class="ui">選択の解析結果を削除</span> で解析結果と破損チェックの結果のファイルを消せます(破損チェックの結果だけある動画も消せます。元の録画・書き出したファイル・手動の調整は残ります。消した動画は「未解析」「破損未チェック」に戻ります。空になった保存用のフォルダも片付けます)。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-tree.webp" width="457" height="188" loading="lazy" alt="左の録画の一覧。フォルダの行に「解析」「書き出し」のボタンがある"><img class="ui-shot" src="/static/manual/ui-analyze.webp" width="387" height="47" loading="lazy" alt="右の「この動画を解析」ボタン"><img class="ui-shot" src="/static/manual/ui-queue.webp" width="339" height="166" loading="lazy" alt="左下の処理キュー。一時停止・同時に処理する本数・書き出しを優先する・終わったら知らせる"></div>
+<p>予約した処理は処理キューに並び、順番に(または同時に複数)処理されます。全体の残り時間と終了予定時刻も表示されます。処理中は画面左上のタイトルの文字が、全体の進み具合に合わせて左から青くなるので、下までスクロールしなくても進み方が分かります(カーソルを合わせると % と件数)。処理キューの <span class="ui">⏸ 一時停止</span> を押すと、実行中の解析・書き出しも含めて全体を止め、<span class="ui">▶ 再開</span> で続きから処理します(PC をほかの作業に使いたいときに)。</p>
+<h3 id="check">3. 確かめて調整する</h3>
+<p>解析が終わると、タイムラインに <b style="color:var(--accent)">残す区間(緑)</b> と検出の位置(白い棒。高いほど信頼度が高い)が表示されます。動き検出をオンにしていると、動きの量が橙の棒で下のほうに出ます。プレイヤーでは、見つけた人を枠で囲んで表示します。</p>
+<figure class="shot"><img src="/static/manual/preview-play.webp" width="480" height="633" loading="lazy" style="max-width:480px"
+  alt="プレビューを再生している画面。公園の道を犬と歩く人が通り、人が緑の枠、犬が青い枠で囲まれる。下のタイムラインでは、人と犬がいる間に白い棒が並び、再生位置の線が進む">
+  <figcaption><b>再生している様子</b>: 見つけた人や動物の枠が、動きに合わせて付いていきます。タイムラインの白い棒は検出の位置、赤い線は再生位置です。短い動画なので、前後に残す秒数を含めると全体が残す場面(緑)になっています。(映像の素材: <a href="https://www.pexels.com/ja-jp/video/9632447/" target="_blank" rel="noopener">Pexels</a>。切り抜きなどの加工をしています)</figcaption></figure>
+<figure class="shot"><img src="/static/manual/detect-box.webp" width="640" height="360" loading="lazy"
+  alt="庭を上から映した映像の見本。かがんでいる人が緑の枠で囲まれて「人 0.91」、座っている猫が青い枠で囲まれて「動物 0.86」と表示されている">
+  <figcaption>見つけた人や動物を枠で囲み、種類と信頼度(AI がどのくらい確かだと考えたか。0〜1)を表示します。人は緑、動物は青の枠です(動物の枠は、右の検出対象で「動物」を選んでいるときに出ます)。しきい値に届いた枠は色の付いた線、届かない枠は白い点線です。(画像は AI で作った見本です)</figcaption></figure>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-timeline.webp" width="628" height="97" loading="lazy" alt="タイムライン。濃い灰色の地に、人のいる所が緑の区間、検出の強さが白い棒、壊れた箇所が紫の斜線で出る"></div>
+<p class="shotnote">※ 紫の斜線は録画の壊れた箇所です(見本。<a href="#damage">破損チェック</a>をすると出ます)。この画像は既定の色です。タイムラインの色は、下の色の説明を押して好みの色に変えられます(下の「タイムラインの色を変える」)。タイムラインの地は、明るい画面でも濃い灰色です。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-transport.webp" width="628" height="82" loading="lazy" alt="プレイヤーの下の再生の操作と再生速度のボタン"></div>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-controls.webp" width="458" height="37" loading="lazy" alt="「人物の枠を表示」「削減後をプレビュー」のチェック"><img class="ui-shot" src="/static/manual/ui-segcard.webp" width="309" height="258" loading="lazy" alt="残す区間のカード。小さな映像(庭にいる人と猫に枠)・時刻・長さ・書き出すかのチェック・始まりと終わりを 1 秒ずつ動かすボタン"></div>
+<ul>
+  <li><span class="ui">削減後をプレビュー</span> にチェックすると、残す区間だけを続けて再生します</li>
+  <li>動画のすぐ下の <span class="ui">▶ 再生</span>(再生中は <span class="ui">⏸ 一時停止</span>)で再生・一時停止します。スペースキーでも再生・一時停止できます</li>
+  <li>動画のすぐ下の灰色のつまみを上下にドラッグすると、動画の高さを小さくできます(元の大きさより大きくはなりません。空いた所は黒、ダブルクリックで元の大きさ。このブラウザが覚えます。解析設定の比較画面も同じ)</li>
+  <li><span class="ui">⏮ 先頭</span> で動画の最初へ(「削減後をプレビュー」のときは最初の残す区間へ)、<span class="ui">« 30 秒</span> <span class="ui">« 10 秒</span> <span class="ui">10 秒 »</span> <span class="ui">30 秒 »</span> で前後に移れます。<span class="ui">◀ 1コマ</span> / <span class="ui">1コマ ▶</span>(キーボードの <kbd>,</kbd> / <kbd>.</kbd>)で 1 コマずつ戻る・進むことができます(押すと一時停止します。人が映った瞬間を確かめたいときに)。<span class="ui">🔇 音声オフ</span> / <span class="ui">🔊 音声オン</span> で音声を出すか消すかを切り替えます(このブラウザが覚えます)</li>
+  <li><b>範囲を指定して残す</b>(検出には引っかからなかったけれど残したい場面): 「残す区間」の見出しの <span class="ui">＋ 残す区間を追加</span> を押すと、その下に欄が出ます(もう一度押すと閉じます)。再生やコマ送りで場面の始まりに合わせて <span class="ui">⟦ ここから</span>(キーボードの <kbd>I</kbd>)、終わりに合わせて <span class="ui">ここまで ⟧</span>(<kbd>O</kbd>)を押し、<span class="ui">＋ 選択範囲を残す</span> で残す区間に足します(始まりが終わりより後ろになったら、自動で入れ替えます)。タイムラインでは選んだ範囲が青く、外側が暗くなります。ボタンを押したあと(ボタンに青い枠が付いている間)は、タイムラインを押した所や、一時停止中にコマ送りなどで動かした所に印もついてくるので、押してから細かく合わせられます(その間、一時停止中はタイムラインの赤い再生位置の線を消し、青い印だけを出します)。足した範囲は区間カードに「手動」として出て、±1 秒で直す・チェックを外す・戻すことができます。残す区間が 0 本の動画でも使えます</li>
+  <li><span class="ui">再生速度</span> のボタン(0.25〜16 倍)で速さを選べます(キーボードの <kbd>[</kbd> で遅く、<kbd>]</kbd> で速く)。「削減後をプレビュー」と組み合わせると、人のいる場面だけを速く見られます。設定比較の画面でも同じボタンで使えます(速さと音声は共通)</li>
+  <li><b>タイムラインの色を変える</b>: タイムラインの下の色の説明(残す区間・削除される部分・検出・動き・壊れた箇所・再生位置・選んだ範囲)を押すと、すぐ下に欄が出て、赤・緑・青のスライドで色を調整できます。動かすとすぐタイムラインに映りますが、<span class="ui">この色を使う</span> を押すまで保存しません(押さずに閉じると元の色に戻ります)。<span class="ui">既定に戻す</span> でスライドが最初の色に戻ります。このブラウザが覚えます</li>
+  <li>タイムラインはマウスのホイールで拡大・縮小、ドラッグで移動できます。カーソルを合わせると、その時刻の絵が出ます</li>
+  <li>「残す区間」のカードで、区間を手で調整できます(調整すると、見出しの横に <span class="ui">手動の調整をすべて元に戻す</span> が出ます): <span class="ui">◀ 1秒</span> / <span class="ui">1秒 ▶</span> で始まり・終わりを 1 秒ずつ広げる・狭める(押すとプレイヤーがその端へ移り、カードの小さな映像も動かした端のコマ(左下に「始まり 0:51」などと表示)になるので、映像を見ながら合わせられます。ボタンの横には、元の区間から何秒ずらしたか(「-2秒」= 2 秒前へ、「+1秒」= 1 秒後ろへ)が出ます。青い「始まり」「終わり」の文字を押すと、その区間の始まりの映像・最後の映像へ移ります。広げて隣の区間とつながれば 1 つになります)。チェックを外すと、その区間を書き出しから外します。調整した区間には「手動」と出て、<span class="ui">↺ 戻す</span> で自動の区間に戻せます(すべて戻すのは見出し「残す区間」の横の <span class="ui">手動の調整をすべて元に戻す</span>)。調整は動画ごとに保存され、動画を選び直しても・サーバーを再起動しても残り、個別・一括・連結のどの書き出しでも使われます。時刻で覚えるので、しきい値などの設定を変えても調整は残ります。<b>調整した動画は、調整したときの残す区間の設定(しきい値・検出対象・動き検出・前後の秒数など)をその動画用に覚え</b>、見出しに <span class="ui">📌 この動画だけの設定</span> と出ます。名前付きの設定・設定適用のルール・ほかの動画で右の値を変えても、この動画の区間は変わらず、画面で見たとおりに書き出されます(予約したときも「その動画だけの設定で書き出します」と知らせます)。この動画を選んでいる間、右パネルの 1・2(残す区間の値)には<b>この動画の値</b>が出ます。ここで右の値を変えると、この動画の設定だけが変わり、ふだんの値(ほかの動画・一括の予約・自動処理に使う値)は変わりません。ほかの動画を選ぶと、右パネルはふだんの値に戻ります(読み込んだとき・戻したときは、変わった項目を画面の下に短く知らせます)。そのとき調整した区間が消える・途中が抜ける・短くなるなら確かめる窓が出て、キャンセルすれば値が元に戻ります。<span class="ui">手動の調整をすべて元に戻す</span> で、ふつうの設定に戻ります</li>
+  <li>緑の枠の設定(しきい値・前後に残す秒数など)は、動かすとすぐ結果が変わります</li>
+  <li><span class="ui">検出対象と信頼度しきい値</span>: 人・動物・乗り物のチェックで残す対象を選び、それぞれの横のスライダーでその種類のしきい値(AI の自信がいくつ以上なら見つけたとみなすか)を決めます。チェックしていない種類のスライダーは薄く表示され、動かせません。<span class="ui">動き検出</span> が「オフ」のときの <span class="ui">動きとみなす画面の変化</span> も同じです。動物・乗り物にどの種類を含めるかは、画面上部の <span class="ui">詳細設定</span> で選べます(<a href="#advanced">下</a>)<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-targets.webp" width="362" height="313" loading="lazy" alt="右パネルの「検出対象と信頼度しきい値」。人・動物・乗り物のチェックの横にしきい値のスライダー。チェックしていない乗り物・「止まっている乗り物を無視」と、動き検出がオフのときの「動きとみなす画面の変化」は薄く表示"></div>
+    <figure class="shot"><img src="/static/manual/detect-conf.webp" width="640" height="360" loading="lazy"
+      alt="店の前の映像の見本。店に入る人が緑の枠で囲まれて「人 0.88」、ガラスに映った姿が白い点線で囲まれて「人 0.46」と表示されている">
+      <figcaption><b>しきい値を 0.5 にした例</b>: 店に入る人(0.88)は残り、ガラスに映った姿(0.46)は 0.5 に届かないので、白い点線になって数えません。しきい値が 0.35(おまかせ(屋内)の値)なら、映った姿も人として数えます。(画像は AI で作った見本です)</figcaption></figure></li>
+</ul>
+<h3 id="export">4. 書き出す</h3>
+<p>右の <span class="ui">この動画を書き出す</span>(または一覧のチェック → <span class="ui">選択を書き出し予約</span>、フォルダの <span class="ui">書き出し</span>)で、残す区間だけをつないだ動画を作ります。まだ解析していない動画は、先に解析してから書き出します。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-export.webp" width="387" height="47" loading="lazy" alt="右の「この動画を書き出す」ボタン"></div>
+<p>書き出した動画は出力フォルダ(既定は動画フォルダの中の <code>trimmed</code>)に、元と同じフォルダ構成で <code>元の名前.mp4</code>(元の動画と同じ名前)として保存されます。元の録画を上書きしないように、出力フォルダは動画フォルダと同じにはできません。「残す区間」のカードで調整した区間(広げた・狭めた・チェックを外した)は、個別・一括・連結のどの書き出しでも使われます。</p>
+
+<p><span class="ui">この動画を書き出す</span> が押せないときは、ボタンの下に理由が出ます(未解析・残す区間がない など)。残す区間が 0 の動画を一括で書き出すと、ファイルは作らず「人物なし(出力なし)」と表示します(以前に書き出したファイルがあれば、そのまま残ります)。</p>
+
+<p>出力フォルダに同じ名前のファイル(前に書き出したもの)があるときは、右パネルの <span class="ui">同じ名前のファイルがあるとき</span> で「上書きする」か「名前を変えて保存」(<code>元の名前_2.mp4</code>、<code>_3</code> …)を選べます。設定を変えて書き比べたいときは「名前を変えて保存」が便利です。</p>
+
+<h3 id="export-modes">書き出しの 2 つの方法</h3>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-copymode.webp" width="387" height="93" loading="lazy" alt="「高速モード(再エンコードなし)」のチェックと説明"></div>
+<table>
+  <tr><th></th><th>高速モード(既定・おすすめ)</th><th>標準モード(圧縮し直す)</th></tr>
+  <tr><td class="k">画質</td><td>元の録画のまま(劣化なし)</td><td>設定しだい(画質の値・ビットレート)</td></tr>
+  <tr><td class="k">速さ</td><td>とても速い。30 分の録画から 23 分を書き出して 76 秒(M2 の Mac、壊れた箇所の確認を含む)</td><td>遅い。元が 1440p の H.265 なら、40 秒ぶんに 17〜35 秒(M2 の Mac、CPU)</td></tr>
+  <tr><td class="k">切れ目</td><td>キーフレーム(単独で絵になるコマ)に合わせるので、区間の前後が少し長くなる(録画のキーフレームの間隔ぶん。試した屋外のカメラでは約 1 秒)</td><td>指定した位置で正確に切れる</td></tr>
+  <tr><td class="k">形式</td><td>元の録画と同じ(H.265 の録画なら H.265)</td><td>H.264 / H.265 / AV1 から選べる</td></tr>
+  <tr><td class="k">壊れた部分</td><td><b>壊れた所だけを自動で取り除く</b>(再生が止まらないように。コマが抜けた所から次のキーフレームまで、1 か所で通常 1 秒以内。その間は映像が少し飛ぶ)。完了時に「壊れた映像 53 か所・73 秒を除外」のように表示</td><td>取り除かない(絵が崩れたまま入ることがある。再生は止まりにくい)。壊れた所で<b>灰色一色になるコマ</b>は、前後の正常なコマで埋めて、灰色がちらつかないようにする。完了時に「壊れて灰色になるコマ 13 か所・約 21 秒を前後の正常なコマで埋めました」のように表示</td></tr>
+  <tr><td class="k">音声</td><td>AAC はそのまま。MP4 に入らない形式(監視カメラに多い G.711 など)は AAC に変換</td><td>指定のビットレートの AAC</td></tr>
+  <tr><td class="k">ファイルの大きさ</td><td>元の録画とほぼ同じ割合(残した時間ぶん)</td><td>設定で小さくできる</td></tr>
+</table>
+<div class="tip">普段は <b>高速モード</b> がおすすめです。標準モードは、切れ目を正確にしたいとき、ファイルを小さくしたいとき、H.265 を再生できない機器向けに H.264 にしたいときに使います。</div>
+
+<h3 id="export-device">標準モードの装置(CPU / GPU)</h3>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-enchw.webp" width="387" height="65" loading="lazy" alt="「圧縮に使う装置」の選択(CPU / GPU)"></div>
+<table>
+  <tr><th>PC</th><th>GPU で圧縮したとき(CPU と比べて)</th></tr>
+  <tr><td class="k">Windows・AMD(Ryzen 7 7840HS)</td><td>約 1.7〜2 倍速。H.264 / H.265 / AV1 が使える。ビットレートの指定はほぼ指定どおり。圧縮は GPU の中の専用の回路で行うので、書き出し中に CPU や GPU のグラフが余って見えても正常(タスクマネージャーの GPU の「Video Encode」で見える)。1 本で実時間の約 15 倍、2 本同時に書き出すと合計約 1.6 倍速くなる(3 本以上は変わらない)</td></tr>
+  <tr><td class="k">Mac(Apple シリコン・M2)</td><td>H.265 は約 2 倍速、H.264 はかえって 2 割ほど遅い(標準モードは残す部分が短くても録画全体を読み込み、それが時間の大半のため。30 分の録画で約 15 秒)。<b>同じ画質でもファイルが CPU の約 2〜4 倍の大きさ</b>になる(Apple の圧縮の性質)。平均ビットレートは指定どおり、固定ビットレートは H.265 で 1〜2 割(最大 25%)多くなる。<b>Mac では CPU がおすすめ</b></td></tr>
+  <tr><td class="k">Windows・Intel(Core i3-8130U 内蔵の UHD 620)</td><td>H.264 / H.265 が使える(AV1 は不可)。画質優先の値は CPU と同じ画質になるよう換算(H.265 は値に 3 を足す)。同じ画質でファイルは CPU の約 1.1 倍(H.264)・約 1.5 倍(H.265)。標準モードは元の録画を全部読むので、この PC では時間の大半がそれになり、GPU にしても速さはあまり変わらない</td></tr>
+  <tr><td class="k">NVIDIA の GPU</td><td>設定は入っているが、動作はまだ確かめていない</td></tr>
+</table>
+
+<h3 id="export-timelapse">人がいない部分を早送りで残す(タイムラプス)</h3>
+<p>「3. 書き出し」の「人がいない部分」を「早送りで残す」にすると、人が映っている部分はそのまま、映っていない部分を早送りにして 1 本の動画にします(人 → 早送り → 人 …)。人が来る前後の様子も短い時間で見られます。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-timelapse.webp" width="387" height="188" loading="lazy" alt="「人がいない部分」を「早送りで残す」にして、早送りの倍率をスライダーで選んだところ"></div>
+<table>
+  <tr><th></th><th>標準モード(圧縮し直す)</th><th>高速モード(圧縮し直さない)</th></tr>
+  <tr><td class="k">速さの決め方</td><td>スライダーで ×10〜×3600 を選ぶ(きりの良い値で止まる)。×N は「N 秒を 1 秒に縮める」(×600 なら 1 時間の空白が 6 秒)</td><td>スライダーでキーフレームを「すべて」〜「300 枚に 1 枚」残す(きりの良い値で止まる)。倍率はカメラのキーフレームの間隔で決まる(1 秒ごと・20 コマ/秒なら「N 枚に 1 枚」で約 ×20N。例: 10 枚に 1 枚で約 ×200)。「すべて」より遅くはできない</td></tr>
+  <tr><td class="k">書き出しの時間</td><td>カットのときとほぼ同じ(元の録画をすべて読むため)</td><td>速い(10 分の録画で数秒)</td></tr>
+  <tr><td class="k">倍率の正確さ</td><td>おおよそ(コマの速さが途中で変わる録画では多少ずれる)</td><td>カメラ次第</td></tr>
+  <tr><td class="k">ファイルの大きさ</td><td>小さい(圧縮し直すので、早送りの部分は短い分だけ小さくなる)</td><td><b>大きくなりやすい</b>(下の注意)</td></tr>
+</table>
+<div class="warn"><b>高速モードの早送りは、ファイルがあまり小さくなりません。</b>監視カメラの録画は景色がほとんど動かないので、データの大部分(8 割以上のことも)がキーフレームです。キーフレームを「すべて」残すと、早送りで時間は短くなっても、大きさは元の録画に近くなります(例: 30 分・738MB の録画で、人のいない約 28 分を早送りにすると約 610MB)。小さくしたいときは、キーフレームを間引く(「10 枚に 1 枚」なら早送りの部分は約 1/10)か、標準モードで早送りにしてください。</div>
+<div class="warn"><b>高速モードの早送りは、キーフレームの入り方で速さが変わります。</b>高速モードは「何枚目のキーフレームか」で選んで、同じ間隔で並べるだけなので、元の録画のキーフレームの間隔がそのまま速さになります。
+<ul>
+<li>キーフレームを<b>一定の時間ごと</b>に入れるカメラ(多くの監視カメラ): 早送りの速さは一定です。</li>
+<li><b>一定のコマ数ごと</b>に入れるカメラ: 夜などにコマの速さが落ちた所では、キーフレームの時間の間隔が広がるので、そこだけ速く進みます(20 コマ/秒 → 10 コマ/秒なら 2 倍の速さ)。</li>
+<li>キーフレームが<b>不定期</b>に入る録画(動きがあったときに入れるカメラ、スマホやパソコンで録った・作った動画など): 早送りの速さがむらになり、時計が急に飛んだり、ゆっくりになったりします。</li>
+</ul>
+一定の速さや決まった倍率で早送りしたいときは、標準モード(圧縮し直す)を使ってください。標準モードは時刻で選ぶので、キーフレームの入り方に関係なく、ほぼ指定どおりの倍率になります。</div>
+<div class="tip">早送りの部分は<b>無音</b>です(人が映っている部分の音声は今までどおり)。画面に倍率の文字は出しません。人が映らなかった動画は、全体を早送りで書き出します。壊れた箇所のキーフレームは使いません。</div>
+
+<h3 id="export-format">形式と画質の目安</h3>
+<ul>
+  <li><b>H.264</b>: どの機器・ブラウザでも再生できる。画質の値は 23 前後が標準(18 でほぼ元どおり、28 で劣化が目立ち始める)</li>
+  <li><b>H.265</b>: 同じ画質で H.264 の約 3 分の 2 の大きさ(画質の値 28 前後が H.264 の 23 と同じくらい)。ただし圧縮に約 2 倍の時間がかかる(CPU)。Windows のブラウザでは「HEVC ビデオ拡張機能」が要ることがある</li>
+  <li><b>AV1</b>: さらに小さいが、AV1 の圧縮に対応した GPU でしか書き出せず(AMD の Radeon 780M などで確認。NVIDIA の RTX 40 以降、Intel の Arc・Core Ultra 以降も対応のはずだが未確認。CPU では書き出せない)、再生できる機器も限られる(AMD では上下を 2 画素ずつ切り落とす)。<b>AMD の Radeon 780M では、同じ画質だと H.265 より 1〜4 割大きくなり、小さくはならない</b>(画質優先・ビットレート指定のどちらでも。小さくしたいなら GPU の H.265 で十分)。画質の値は H.265 と同じ目安(28 前後)で、同じ値ならほぼ同じ画質</li>
+  <li><b>画質の決め方</b>: 「画質優先」は場面に応じて量を変えて一定の画質に(普通はこれ)。「平均ビットレート」「固定ビットレート」はファイルの大きさを見積もりたいときに。同じビットレートなら CPU のほうが画質が良い</li>
+  <li><b>解像度</b>: 標準モードでは「1080p」「720p」まで縮小して書き出せる(縦横の比は元のまま、元より大きくはしない)。2560×1440 の録画なら画素が 1080p で約 56%、720p で約 25% になり、ファイルが小さくなる(屋外のカメラの 30 秒・H.264 画質 23 で 13.5MB → 1080p 7.6MB → 720p 3.0MB)。書き出しの時間の大半は元の録画を読む作業なので、速さはあまり変わらない。ただし遠くの人の顔やナンバーは見分けにくくなるので、証拠として残すなら「元のまま」。ビットレート指定では、解像度に合わせてビットレートも下げる</li>
+  <li><b>音声</b>: 監視カメラの音声なら 32〜64 kbps で十分(8 kHz・モノラルの音声は 32 kbps を指定しても約 26 kbps になる)</li>
+</ul>
+<div class="tip">書いてある画質や大きさは、作者の録画で測った目安です。見え方は録画(明るさ・動き・カメラ)や使い道で変わるので、大事な録画は短い動画で試しに書き出し、自分の目で確かめてから設定を決めてください。</div>
+<div class="tip">Mac で書き出した動画は、QuickTime Player でも Chrome 系のブラウザでも最後まで再生できることを確かめています。Safari は非推奨です(下の「困ったとき」)。</div>
+<div class="warn">Windows のブラウザでは、H.265 の再生に「HEVC ビデオ拡張機能」が必要な場合があります。</div>
+
+<h2 id="features">便利な機能</h2>
+<h3 id="auto">自動処理(増えた録画を自動で処理)</h3>
+<p>左の枠のいちばん上(通常モードの上)の <span class="ui">自動処理の設定</span> でオンにすると、監視するフォルダ(サブフォルダも)に増えた録画を見つけて、自動で処理キューに予約します。毎日録画が増える場合に、置いたままで処理が進みます。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-auto.webp" width="335" height="46" loading="lazy" alt="左の枠のいちばん上の「自動処理」の帯と「自動処理の設定」ボタン"></div>
+<ul>
+<li><b>監視するフォルダ・出力フォルダ</b>: 自動処理だけのフォルダを決められます(画面上部の動画フォルダ・出力フォルダとは別にできます)。監視するフォルダが空欄なら画面で選んでいる動画フォルダ、出力フォルダが空欄なら「監視するフォルダ/trimmed」(監視するフォルダも空欄なら画面の出力フォルダ)です。解析の結果は監視するフォルダの <code>.trim_people</code> に置きます。出力フォルダは、監視するフォルダや画面の動画フォルダと同じにはできません(書き出したファイルは元の録画と同じ名前なので、上書きしてしまうため)。</li>
+<li>別のフォルダの録画は、処理キューに「(自動処理のフォルダ)」と付いて並びます(画面のツリーには出ず、押しても開きません)。画面のフォルダを切り替えても、自動処理の予約は取り消されず、そのまま続きます。中身を確かめるときは、画面上部の「⚙️ 詳細設定」の「フォルダ」の欄でそのフォルダに切り替えてください。</li>
+<li><b>何をするか</b>: 「解析だけ」(書き出しは自分で)か「解析して書き出す」。<b>書き出しは通常モードと同じで、録画 1 本ごとに 1 ファイル</b>です(連結書き出しモードのように、つなげて 1 本にしたり、日付・月ごとにまとめたりはしません)。設定は右パネルの値です(設定適用のルールがオンなら、録画ごとにルールで選んだ設定)。処理キューには「自動処理」と表示されます。</li>
+<li><b>いつ</b>: 「見つけたらすぐ」(1 分ごとに見回る)か「毎日 決まった時刻にまとめて」(夜中など PC を使わない時間に)。毎日のときは、設定した時刻を今日もう過ぎていれば、次の日から始まります。</li>
+<li><b>どの録画を</b>: 「オンにした後に増えた録画だけ」(既定)か「済んでいない録画すべて(今ある分も)」。後者は、今フォルダにある未処理の録画もすべて予約するので、確認が出ます。</li>
+<li><b>書き終えたとみなすまで</b>: 録画中のファイルを拾わないよう、最後に更新されてから決めた時間(既定 2 分)がたった録画だけを予約します。「見つけたらすぐ」では、さらに 2 回続けて見回って大きさが変わっていないことも確かめます。</li>
+<li>一度予約した録画は覚えておき(動画フォルダの <code>.trim_people/auto/done.json</code>)、失敗・取消しても自動ではやり直しません(同じ録画で失敗を繰り返さないため)。やり直すときは、フォルダの一括処理か「この動画を解析」で。</li>
+<li>すでに解析済み(書き出しなら書き出し済み)の録画は予約しません。</li>
+<li>サーバーが動いている間だけ働きます(ブラウザは閉じていてかまいません)。PC がスリープ中・サーバーを止めている間は止まり、再開すると見回りを続けます。処理キューを一時停止していると、予約だけされて待ちます。</li>
+<li><span class="ui">保存して今すぐ見回る</span> で、すぐに見回ります(毎日の時刻を待たずに。書き終えたとみなす時間は守ります)。状態の欄に、最後に見回った時刻・次の見回り・最近予約した録画が出ます。</li>
+</ul>
+<div class="tip">NAS に録画を置いている場合も使えます。NAS が止まっていて読めないときは、状態の欄に「見回りできませんでした」と出て、次の見回りでまた試します。</div>
+<h3 id="concat">動画をつなげて 1 本に(連結書き出し)</h3>
+<p>左のファイル一覧のすぐ上にある「連結書き出しモード」にチェックを入れると(上の「通常モード」にチェックを入れると戻ります。選んだモードは次に開いたときもそのままです)、選んだ動画をつなげて 1 本に書き出すモードになります。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-ccon.webp" width="333" height="61" loading="lazy" alt="「連結書き出しモード」のチェック"><img class="ui-shot" src="/static/manual/ui-concat.webp" width="624" height="551" loading="lazy" alt="連結書き出しの画面。つなげる順の一覧、ファイルを分ける・1 ファイルの大きさの上限、「連結して書き出す」ボタン"></div>
+<ul>
+<li>処理キューのジョブがすべて終わっているときだけ使えます。入ると今の選択は解除され、ふつうの予約のボタンと、右の「この動画を解析」「この動画を書き出す」は使えなくなります(チェックを外すと戻ります)。</li>
+<li>先に「書き出しの設定」を選び、つなげたい動画にチェックを入れます。チェックした順に番号が付き、その順につなげます。フォルダのチェックは上から順に選び、外すと後ろの番号が詰まります。モード中は動画の行をクリックしてもチェックが切り替わります。</li>
+<li>解析済みの動画のうち、最初に選んだ動画と<b>ファイル名の先頭(日付より前)と形式</b>(映像の方式・解像度・音声など)<b>が同じ</b>動画だけ選べます。条件は 2 つのチェックで変えられます(モードに入るたびに元に戻ります)。<ul><li><span class="ui">ファイル名の先頭(日付より前)が同じ動画だけ選べる</span>(はじめはオン): 別のカメラの録画をうっかり混ぜないためのチェックです(例: <span translate="no">玄関-20261203-143015.mp4</span> の先頭は「玄関」)。日付が無い・日付で始まる名前は、形式だけで判断します。</li><li><span class="ui">文字で選ぶ</span>(上のチェックを外すと使えます): 入れた文字がファイル名に入っている動画を、一覧の上から順にまとめて選びます。<b>|</b> で区切ると「または」になります(例: <span translate="no">玄関|駐車場</span>)。<span translate="no">玄関-20261203</span> のように日付まで入れると、その日だけ選べます。今の選択に足すので、選び直すときは枠の一番下の <span class="ui">選択をすべて解除</span> を押してから選んでください。</li><li><span class="ui">形式が違っても、縦横の比率が同じなら選べる</span>(はじめはオフ): 途中で画質の設定を変えたカメラや、機種の違うカメラの録画を 1 本にまとめたいときに。標準モードだけで使えます(高速モードは、形式が違うとつなげません)。</li></ul>選べない動画とフォルダは暗く表示され、カーソルを合わせると理由が出ます。「選べない動画を隠す」で一覧から消すこともできます。</li>
+<li>連結書き出しの最中に画面を読み込み直しても、書き出している動画・順番・設定・進み具合がそのまま出ます(自分で通常モードに切り替えていたときは、通常モードで開きます)。</li>
+<li>連結書き出しの最中は、選択・順番・書き出しの設定・1 ファイルの大きさを変えられません(書き出すのは予約したときの順番と設定です)。終わると変えられます。</li>
+<li>中央には、プレビューの代わりに選んだ動画の一覧が出ます。本数・録画の長さ・人のいる所・見込みの大きさの合計を確かめ、↑↓ で順番を入れ替え、× で外せます。</li>
+<li>一覧の「録画の日時」は、ファイル名から読んだ録画の日時です(例: <span translate="no">玄関-20261203-143015.mp4</span>、<span translate="no">2026-12-03_14-30-15.mp4</span>)。読めない名前は赤で理由を出します。「ファイルを分ける」で「日付ごと」「月ごと」を選ぶと、一覧を日付・月ごとにまとめ、見出しにその日(月)の本数・長さ・見込みの大きさと出力の名前を出します(日時を読めない動画は先頭にまとめます)。そのまま「連結して書き出す」を押すと、日付・月ごとに 1 つずつ順に書き出します(途中で取り消しても、書き終えたものは残ります。人が映っていない日・月は作りません)。<b>日時を読めない動画が 1 本でも選ばれていると書き出せません</b>(選択から外すか、「分けない」にしてください)。</li>
+<li>中央の「1 ファイルの大きさの上限」(500 MiB〜3 GiB のスライダー)を超えるときは、別のファイルに続けて書き出します。名前の後ろに <b>_01、_02 …</b> を付けるので、名前順に並べるとつながる順になります(収まるときは番号を付けません)。区切りはキーフレームの所なので、圧縮し直さず、絵が乱れません。3 GiB は Windows のエクスプローラーで 3.00 GB で、4GB までしか置けない USB メモリなどにも入る大きさです。「画質優先」で圧縮し直すときの見込みの大きさは目安です(画質の値が小さいほど大きくなります)。</li>
+<li>中央の一覧の上の「連結して書き出す」を押すと、確認のあと処理キューに入り、選んだ順に 1 本ずつ書き出してから 1 本につなげます(高速モードは圧縮し直さずに切り貼り、標準モードは 1 本目と同じ大きさにそろえて圧縮)。人が映っていない動画は、カットの設定では入れません(早送りなら全体を早送りで入れます)。出力先の空き容量が見込みの約 3 倍ないときは書き出しません。書き出しの途中でも空き容量を確かめ、足りなくなったら止めます。</li>
+<li>書き出している間は、中央の一覧の上に進み具合のバーと残り時間の目安が出ます(処理キューと同じもの)。終わるとできたファイルの名前が出ます。</li>
+<li>書き出す名前は「連結_最初の動画の名前.mp4」で、出力フォルダの直下に置きます(録画のフォルダ分けは作りません)。書き出しは作業用のフォルダで全部終えてから、出力フォルダへまとめて移します。名前はそのときに決め、「名前を変えて保存」の設定で同じ名前(分けたものを含む)が 1 つでもあれば、セット全体を「連結_名前(2).mp4」(分けると「連結_名前(2)_01.mp4」…)にします。「上書き」の設定では同じ名前を置き換え、前に書いたもので今回書かなかったもの(前は 5 つ・今回は 3 つ など)は消します(書き出しの設定の「同じ名前のファイルがあるとき」)。標準モードで大きさの違う動画をつなぐと、すべて 1 本目の大きさにそろえ、音声も 1 本目の形(周波数・モノラル / ステレオ)にそろえます。つなぎ目は分からないように続けてつなぎます。<b>選んだ動画の間に録画の無い時間があっても、書き出した動画では気づけない</b>ので、選ぶときに確かめてください。</li>
+</ul>
+<h3 id="crash">途中で止まった・落ちたとき</h3>
+<p> 書き出しは「.書きかけ_名前.mp4」に書いてから本来の名前に置き換えるので、書きかけのファイルが完成したファイルに見えることはありません(上書きの設定でも、前のファイルは書き終えるまで残ります)。解析結果と設定ファイルも同じように書き、設定ファイルは 1 つ前の正常な内容(<code>config.json.bak</code>)を残して、壊れていたらそちらを使います。途中のファイル(書きかけの書き出し・連結の作業フォルダ・解析結果の書きかけ・一時フォルダの作業フォルダ)が残っていたら、画面を開いたときに場所と大きさを見せて消してよいか確かめます(最近 2 分以内に書き込まれたもの、処理キューに処理があるときは調べません)。止まった処理の続きからの再開はしません(予約し直してください)。</p>
+
+<h3 id="omakase">おまかせ設定</h3>
+<p>右パネル上部の <span class="ui">✨ おまかせ(屋内)</span> <span class="ui">✨ おまかせ(屋外)</span>。屋外は、小さな物や影を人と間違えにくいよう、しきい値を高めにします。検出する範囲と書き出しの設定は変えません。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-omakase.webp" width="254" height="34" loading="lazy" alt="「おまかせ(屋内)」「おまかせ(屋外)」のボタン"></div>
+<h3 id="roi">検出する範囲(固定カメラ向け)</h3>
+<p>道路を通る人や隣の敷地を無視したいときに使います。右パネルの <span class="ui">範囲を描く</span> を押して囲みます。使わなければ画面全体を見ます。再解析は不要です。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-roi.webp" width="362" height="110" loading="lazy" alt="右パネルの「検出する範囲」の「範囲を描く」ボタンと説明"></div>
+<ul>
+<li><b>多角形で囲む</b>: 映像の上で、囲みたい形の角を順にクリックし、最初の点(緑の丸)をクリックすると閉じます(ダブルクリック・Enter でも閉じます)。斜めの道や L 字の場所もぴったり囲めます。描いている途中は Backspace で 1 つ戻り、Esc でやめます。</li>
+<li><b>四角で囲む</b>: 何も描いていないときにドラッグすると四角になります。</li>
+<li><b>直す・消す</b>: 描いている間は範囲の角に白い四角が出るので、ドラッグして動かせます。消すときは右パネルの範囲の一覧の <span class="ui">範囲 1 ✕</span> を押します。<span class="ui">画面全体に戻す</span> ですべて消えます。範囲は 8 か所まで、角は 1 つの範囲に 32 個までです。</li>
+<li><b>範囲に入るかの判断</b>: 「人の枠の中心」か「足元(枠の下の辺の真ん中)」を選べます。斜め上から撮るカメラで道や地面を囲むときは「足元」が合います(道に立っている人でも、体の中心は奥の塀や家にはみ出して見えるため)。映像の上の枠に付いた小さな点が、判断に使う位置です。</li>
+</ul>
+<div class="tip">カメラごとに範囲を変えたいときは、範囲を描いてから「名前を付けて保存」し、「設定適用のルール」でカメラ名と結び付けると、自動で切り替わります。</div>
+<h3 id="roi_ex">無視する範囲(置物などの誤検出を外す)</h3>
+<p>検出する範囲の逆で、囲んだ所を無視します。人と間違えられる置物・ポスター・マネキン・掛けた服、屋外の小さな物などが、ずっと「人」と判定されて区間が残るときに使います。しきい値を上げると本物の人の見逃しも増えますが、この方法ならその物だけを外せます。再解析は不要です。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-roiex.webp" width="362" height="110" loading="lazy" alt="右パネルの「無視する範囲」の「範囲を描く」ボタンと説明"></div>
+<ul>
+<li><b>描き方</b>: 右パネルの <span class="ui">無視する範囲</span> の <span class="ui">範囲を描く</span> を押し、検出する範囲と同じように囲みます(角をクリックして多角形、ドラッグで四角。角はドラッグで動かせます)。映像の上には赤い線で出ます。消すときは一覧の <span class="ui">無視 1 ✕</span>、<span class="ui">すべて消す</span> ですべて消えます。8 か所までです。</li>
+<li><b>判断のしかた</b>: 見つけた枠が無視する範囲の中に<b>まるごと</b>入っているときだけ数えません。範囲より大きく写る人(そばを通る人)は、今までどおり残します。</li>
+<li><b>ぴったり小さく囲む</b>: 大きく囲むと、その中に収まる遠くの人(小さく写る人)も数えなくなります。間違えられる物を、少しだけ余裕を持って囲んでください。<span class="ui">枠を表示</span> にして再生すると、どの枠を無視しているか(点線)が分かります。</li>
+<li>検出する範囲と一緒に使えます(検出する範囲の中で、無視する範囲にまるごと入らない枠だけを数えます)。名前を付けて保存した設定にも入ります。</li>
+<li><b>画面の端にある物</b>: 枠が画面の端に接しているので、範囲も端まで描いてください(端から少しの所まで描けば、端にそろえます)。</li>
+<li>カメラの向きが変わったり、物を動かしたりしたときは、囲み直してください。</li>
+</ul>
+<h3 id="still_v">止まっている乗り物を無視(車の誤検出を外す)</h3>
+<p>屋外では、植木・看板・物置などが、ずっと「車」と判定されることがあります。右パネルの検出対象の下の <span class="ui">止まっている乗り物を無視</span> にチェックを入れると、30 秒以内に<b>同じ位置・同じ大きさ</b>で見つかった乗り物を数えません(最初と今回のどちらも)。</p>
+<ul>
+<li><b>走っている車は残ります</b>: 毎回位置が変わるので、速くて 1 回しか写らない車も数えます。</li>
+<li><b>止めてある本物の車も数えなくなります</b>。乗り降りする人は「人」として残ります。</li>
+<li>しきい値より低い反応とも比べるので、自信が時々しきい値を超えるだけの誤検出も外れます。</li>
+<li>乗り物を検出対象に選んでいるときだけ効きます。再解析は要りません。<span class="ui">枠を表示</span> にすると、外した枠は点線で「(止まっている)」と出ます。</li>
+<li>人や動物には効きません(じっとしている人まで消えないように)。置物を人と間違えるときは <a href="#roi_ex">無視する範囲</a> を使ってください。</li>
+</ul>
+<h3 id="review">削除される部分の確認(見落とし確認)</h3>
+<p>中央下の <span class="ui">削除される部分を一覧で見る</span> で、消える部分のサムネイルを並べます。人などを見つけたのに基準に届かなかった所は <b style="color:var(--warn)">要確認</b> として理由(しきい値未満・範囲の外など)付きで先に並びます。クリックするとその位置へ移動します。面白いものが映っていて残したいコマは、<span class="ui">＋ ここを残す</span> でそのコマの前後 5 秒を残す区間に足せます(区間カードの ±1 秒で直せます)。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-review.webp" width="628" height="104" loading="lazy" alt="「削除される部分の確認」と「削除される部分を一覧で見る」ボタン"></div>
+<h3 id="damage">壊れた録画への対処と破損チェック</h3>
+<p>監視カメラの録画は、通信の乱れなどで一部が壊れていることがよくあります。このツールは、解析・書き出し・プレビューのどれも、壊れた箇所で止まらないように対処しています。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-damage.webp" width="321" height="40" loading="lazy" alt="「選択を破損・コマの速さチェック予約」ボタン"></div>
+<p><b>解析が終わると、続けて壊れた箇所も自動で調べます</b>(30 分の録画で数秒〜30 秒ほど。壊れた所が多いほど長くかかります。調べ済みの録画は飛ばします。<a href="#damage-auto">詳細設定</a> でオフにできます)。結果は書き出しでも使うので、高速モードの書き出しが速くなります。</p>
+<p>自分で調べたいとき(解析していない録画・もう一度調べたいとき)は、タイムラインの下の <span class="ui" style="color:var(--damage)">破損・コマの速さをチェック</span> を押すと、その録画のどこが壊れているかを調べ(数秒〜30 秒ほど)、タイムラインに <b style="color:var(--tl-damage)">赤紫の斜線</b> で示します。斜線の範囲は、壊れたコマから次のキーフレーム(単独で絵になるコマ)まで(試した屋外のカメラで 1 か所 1 秒以内)で、高速モードの書き出しで取り除く所と同じです。短い所も見えるように、斜線は最低の太さで描きます(拡大すると実際の長さが分かります)。「この録画、何か変だな」と思ったときに使ってください。中身が読めない所(「中身が読めない所: 12:00〜18:00」)、途中で切れている録画(「14:57 から先はデータがありません」)、開けない録画(「この動画は開けません」)もわかります。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-damagetl.webp" width="628" height="285" loading="lazy" alt="破損チェックをしたあとのタイムライン。壊れた 3 か所が赤紫の斜線で示され、下の細いバーでコマの速さが 10 コマ/秒から 5 コマ/秒に落ちる所が橙で示されている。その下に「壊れた箇所 3 か所」の文と、各箇所へ移動する時刻のリンク"></div>
+<p class="shotnote">※ この画像は既定の色です(タイムラインの下の色の説明を押すと変えられます)。</p>
+<p>録画の中ほどが大きく壊れていても、解析は壊れた所を飛ばして後ろの部分も調べ、書き出しもできる部分を書き出します。読めなかった部分は設定の欄に「⚠ 録画が壊れていて読めなかった部分があります」と出ます(その部分に人が映っていても残りません)。先頭の目次が壊れて開けない録画は、このツールでは扱えません(専用の修復ソフトで直せることがあります)。</p>
+<p>プレビューでは、壊れた所に来ると自動で先へ飛ばして再生を続けます(大きく壊れていると、飛ばすのに数秒かかることがあります)。破損チェック済みなら、壊れた所の手前で一度に飛ばします(画面がちらつきにくくなります。速い再生速度でも同じ)。最後まで壊れている(途中から先が無い)録画は、壊れた所の始まりで止まり「壊れた箇所(14:54 付近)から先は再生できません」と出ます。</p>
+<div class="tip"><b>壊れた録画への対処の限界</b>
+<ul>
+<li>壊れた所そのものに映っていた人は残せません(解析も書き出しもできないため)</li>
+<li>先頭の目次(動画のどこに何があるかの情報)が壊れた録画は開けません。解析・書き出し・プレビューのどれもできません</li>
+<li>破損チェックは速さのため、中身だけが壊れた所(コマの時刻は正しいのに絵のデータが壊れている所)は約 10 秒ごとに確かめています。30 秒ほどより短いものは見つからないことがあります(解析とプレビューは、見つかっていなくても壊れた所を飛ばします。高速モードの書き出しでは、見つからなかった所がそのまま残ることがあります。書き出した動画の再生が止まるときは、<a href="#damage-auto">詳細設定</a> で「残す区間の全部のコマを調べる」にして書き出し直してください)</li>
+<li>高速モードの書き出しでは、中身が大きく壊れた所の前後が少し広めに除かれます(キーフレームの位置が読めないため)</li>
+<li>標準モードの書き出しで灰色のコマを埋めた所は、映像がその間(1 秒ほど、長いと数秒)止まって見えます。灰色を探すのは破損チェックで見つかる壊れた所の前後だけです</li>
+<li>途中で切れている録画は、切れた所までを使います。切れた所より後ろにあったはずの映像は戻せません</li>
+<li>試したのは、作者の録画のコピーをわざと壊したもの(中ほど 6 分がでたらめ・途中から 0・途中で切れている・目次が壊れている)です。実際の壊れ方はさまざまなので、すべての場合に対処できるとは限りません</li>
+</ul></div>
+<p>たくさんの動画をまとめて調べるときは、左の一覧で動画にチェックを付けて <span class="ui">選択を破損・コマの速さチェック予約</span>、またはフォルダの行の <span class="ui">破損</span> を押します(<span class="ui">未チェック</span> でまだ調べていない動画だけを選べます。1 本数秒)。結果は一覧の動画のアイコンの色でわかります: <b style="color:var(--warn)">赤</b> = 壊れた箇所あり、<b style="color:#0ea5e9">水色</b> = 壊れた箇所なし、灰色 = まだ調べていない。アイコンにカーソルを合わせると、壊れた箇所の数とコマの速さが出ます。</p>
+<h3 id="fps">コマの速さ(フレームレート)</h3>
+<p>同じボタンで、録画の <b>コマの速さ</b>(1 秒あたりのコマ数)も調べ、タイムラインのすぐ下の細いバーに色分けで示します(灰色 = 通常、黄色 = 少し低い、橙 = 低い)。多くの監視カメラは、夜や動きが少ないときにコマの速さを落としてデータを減らします(例: 20 → 10 コマ/秒)。バーにカーソルを合わせると、その区間の時刻と速さが出ます。コマの速さが低い所は、素早く動く人が写るコマが少なくなります。</p>
+<h3 id="compare">解析設定の比較</h3>
+<p>動画を選んで <span class="ui">⚖ 解析設定を比較</span> を押すと、同じタブで比較画面に移り、最大 3 つの解析設定で同じ動画を解析して、結果と時間を並べて比べられます。右上の <span class="ui">← 本番画面へ</span> で、選んでいた動画のまま本番画面に戻ります。気に入った設定は <span class="ui">この設定を本番に反映</span> で使えます。プレイヤーの下の再生の操作(先頭・30 秒 / 10 秒の前後・コマ送り・再生速度・音声)とキーボードの操作は、本番画面と同じです。動画のすぐ下のつまみを上下にドラッグすると、動画の高さを小さくできます(元の大きさより大きくはなりません。ダブルクリックで元の大きさ)。</p>
+<p>各パターンの設定は本番画面と同じ作りです。緑の枠では、検出対象のチェックの横にその種類のしきい値、<span class="ui">動き検出</span> の横に <span class="ui">動きとみなす画面の変化</span> があり、チェックしていない種類・動き検出がオフのときは動かせません。本番の設定と違う値には、項目の左に ● が付きます。各パターンの <span class="ui">設定を読込</span> で、本番の設定や名前付きの設定を読み込めます。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-crumb.webp" width="628" height="34" loading="lazy" alt="プレビューの上の動画の名前と「解析設定を比較」ボタン"></div>
+<figure class="shot"><img src="/static/manual/compare.webp" width="1450" height="779" loading="lazy" style="max-width:100%"
+  alt="比較画面の映像とタイムライン、その右に A・B・C の設定。人のしきい値が A は 0.35、B は 0.50。C は「使う」のチェックが外れていて薄く表示されている。店に入る人は A と B の両方の枠で囲まれ、ガラスに映った姿は A の枠だけで囲まれている。タイムラインは A に 2 つ、B に 1 つの区間がある">
+  <figcaption><b>人のしきい値を A は 0.35、B は 0.5 にした例</b>: 店に入る人はどちらも見つけますが、ガラスに映った姿(0.46)は A だけが人と数えます。タイムラインでも、映った姿だけの場面(0:05〜0:15 のあたり)を A は残し、B は残しません。C は「使う」のチェックを外しているので、薄く表示され、比べません。(見やすいように、設定を映像の右に並べています。実際の画面では、設定が上、映像が下です。映像は AI で作った見本です)</figcaption></figure>
+<p>映像の下の「結果の比較」では、残す区間の数・削減後の長さ・削減率などを並べて見られます。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-cmpstats.webp" width="944" height="295" loading="lazy" alt="「結果の比較」の表。パターン A は 2 区間・0:33・削減率 45%、パターン B は 1 区間・0:20・削減率 67%"></div>
+<h3 id="presets">名前付きの設定と設定適用のルール</h3>
+<p>設定に名前を付けて保存し、選んで切り替えられます(解析の設定・書き出しの設定は別々)。<span class="ui">設定適用のルール</span> で「ファイル名に〇〇が入っていたらこの設定」と決めておくと、一括処理で動画ごとに自動で選ばれます。動画を選んだときも、その設定を右に読み込みます。右の値に保存していない変更があるときは、窓が出て、読み込む(変更は消えます)・今の値のまま・キャンセル(動画を読み込まない)から選べます。手動で調整した動画(📌)は、その動画だけの設定を使うので、読み込む・キャンセルの 2 つです(右の値の変更は、ほかの動画を選ぶと戻ります)。</p>
+<div class="ui-row"><img class="ui-shot" src="/static/manual/ui-presets.webp" width="387" height="212" loading="lazy" alt="右パネル上部の「解析の設定」。名前付きの設定の選択と保存・削除・設定適用のルール・おまかせのボタン"></div>
+<h3 id="advanced">詳細設定(フォルダ・数える種類・ログ・設定の持ち運び)</h3>
+<p>画面上部の <span class="ui">⚙️ 詳細設定</span> で、次のことができます(項目ごとに灰色の枠で分かれています。窓は上の <span class="ui">閉じる</span> でも閉じられます)。</p>
+<ul>
+  <li><b>フォルダ</b>: 動画フォルダ・出力フォルダを選び、<span class="ui">フォルダを切り替える</span> で切り替えます(<a href="#folder">動画フォルダを選ぶ</a>)</li>
+  <li><b>画面の明るさ</b>: 自動(PC のライト / ダークの設定に合わせる)・明るい・暗い から選べます。本番画面・比較画面・このマニュアル・変更履歴に効き、このブラウザが覚えます。タイムラインなど検出を出す所は、どれを選んでも濃い灰色の地です</li>
+  <li id="update"><b>新しいバージョンの確認</b>: 新しいバージョンが出ているかを配布先(GitHub)で確かめ、あれば画面左上のバージョンの横に <span class="ui">更新あり</span> と出ます。押すと配布先のページが開きます(自動では更新しません)。確認する回数は しない・1 日に 1 回・1 週間に 1 回(最初の設定)・1 か月に 1 回 から選べ、<span class="ui">今すぐ確認</span> でいつでも確かめられます。最後に確認した日時と次回の予定も出ます(予定の時刻にこのツールが動いていなければ、次に起動したときに確認します)</li>
+  <li><b>文字の大きさ</b>: 小・中(標準)・大 から選べます。文字だけが大きさを変え、ボタンや枠・映像・タイムラインの大きさは変わりません。本番画面・比較画面・このマニュアル・変更履歴に効き、このブラウザが覚えます。画面全体を拡大・縮小したいときは、ブラウザの Ctrl ＋ ／ Ctrl −(Mac は ⌘)を使います</li>
+  <li><b>手動で調整した動画</b>: 「手動で調整した動画は、その動画だけの設定で区間を作る」(既定はオン)。オフにすると、調整したときの設定は使わず、予約したときの値(設定適用のルールがオンならルールの設定)で区間を作って、そこに調整を当てます(調整したときと設定が違うと、狭めた区間が消えたり、途中が抜けたりすることがあります)。切り替えても調整の記録は消えません</li>
+  <li id="damage-auto"><b>壊れた箇所のチェック</b>: 「解析のあとに、壊れた箇所もチェックする」(既定はオン)と、「高速モードの書き出しで壊れた所を決める方法」(既定は「チェックの結果を使う」)。書き出した動画の再生が途中で止まるときは、「残す区間の全部のコマを調べる」にして書き出し直してください。時間はかかりますが、短い壊れ方も見つけて取り除きます</li>
+  <li><b>動物・乗り物として数える種類</b>: 乗り物(自転車・車・バイク・飛行機・バス・電車・トラック・船)と動物(鳥・猫・犬・馬・羊・牛・象・熊・シマウマ・キリン)のうち、どれを数えるかを選びます。録画に写らない種類を、何かと間違えて検出するとき(例: 建物を「電車」と判定する)に、その種類のチェックを外します。変えるとすぐ全部の動画の残す区間に効き、解析し直す必要はありません。この PC の設定で、比較画面にも同じように効きます。人は外せません</li>
+  <li><b>ログ(エラーの報告用)</b>: 動作の記録を残すかどうか、記録の細かさ、残す期間(1〜30 日。既定は 7 日)を選びます。既定は「記録する・標準」です。くわしくは <a href="#log">ログ</a></li>
+  <li><b>設定のエクスポート / インポート</b>: 名前付きの設定・設定適用のルール・右パネルの値・解析の方法・詳細設定を 1 つのファイルに書き出し、別の PC で読み込めます。読み込むときは、<span class="ui">ファイルを選択</span> で書き出したファイルを選び、下で読み込む項目にチェックを付けて、ファイルの横の <span class="ui">読み込む</span> を押します(ファイルを選ぶまでは押せません)</li>
+</ul>
+<div class="tip">いつも同じ所にある物が誤検出されるときは、種類を外すより <a href="#roi_ex">無視する範囲</a> でその物だけを囲む方が、ほかの場所の本物を見逃しません。</div>
+
+<h3 id="log">ログ(エラーの報告用)</h3>
+<p>エラーが出たときや、おかしな動きをしたときに、原因を調べるための記録です。画面上部の <span class="ui">📋 ログ</span> を押すと、この PC の環境(OS・機種・CPU・GPU・部品の版・主な設定)と最近の記録が表示されます(新しいものほど上)。<span class="ui">コピー</span> を押して、<a href="https://github.com/tkcob1985/trim-people/issues" target="_blank" rel="noopener">GitHub の Issues</a> に貼り付けてください(GitHub の無料のアカウントが要ります。できれば日本語で)。</p>
+<p><b>Issues は誰でも読めます</b>。ログには動画のファイル名やフォルダの名前が入るので、貼り付ける前に中身を確かめ、知られたくない所は書き換えてください。録画や、人・家・場所が分かる画像は載せないでください。個人が空いた時間に作っているので、返事や修正には長くかかることがあり、すべてに対応できるとは限りません。</p>
+<ul>
+  <li><b>記録はこの PC の中だけに残り、どこにも送られません</b>。送るのは、自分でコピーして貼り付けたときだけです。コピーする前に、窓の中で中身を確かめられます</li>
+  <li>ユーザー名を含むフォルダの場所は <code>~</code> に置き換えて記録します。動画のファイル名は、原因を探す手がかりになるので残します</li>
+  <li>記録の細かさ: <b>簡易</b> = 起動・終了・エラーだけ(操作の記録が無いので、報告には向きません)/ <b>標準</b> = それに加えて解析・書き出しの開始と結果、設定の変更(おすすめ)/ <b>くわしい</b> = それに加えて画面の操作すべて(作者に頼まれたときなどに)</li>
+  <li>残す期間を過ぎた記録は自動で消えます。<span class="ui">詳細設定</span> の <span class="ui">今までのログを消す</span> ですぐに消すこともできます。記録をオフにすると、<span class="ui">📋 ログ</span> のボタンも出なくなります</li>
+</ul>
+
+<h3 id="whatsnew">新しい版の変更点</h3>
+<p>ツールを新しい版にしたあと、最初に画面を開いたときに、プレビューの場所に <span class="ui">✨ 新しい版 … になりました</span> と、前に使っていた版からの変更点を出します。<span class="ui">閉じる</span> で消え、次に版が変わるまで出ません(PC ごとに覚えます)。これまでのすべての変更点は <span class="ui">変更履歴をすべて見る</span> か、画面左上のバージョンを押すと見られます。</p>
+<h3 id="notify">終わったら知らせる</h3>
+<p>処理キューの <span class="ui">すべて終わったら音と通知で知らせる</span> をオンにすると、一括処理が終わったときに音とデスクトップ通知で知らせます。</p>
+<p>その下の <span class="ui">終わった処理は一覧から自動で消す</span> をオンにすると、完了・取消になった処理を処理キューの一覧に出しません(エラーは残します)。たくさん予約したときに、実行中・待機中の処理だけを見られます。</p>
+
+<h2 id="settings">設定項目の説明</h2>
+<p>画面の <span class="ui">?</span> と同じ説明です。<span class="zone-re">再解析が必要</span> な項目は、変えたあと「この動画を再解析」すると反映されます。</p>
+<div id="settingsTables"></div>
+
+<h2 id="speed">速さについて</h2>
+<ul>
+  <li><span class="ui">⏱ この動画で速さを測る</span>(右パネル「⚙ 解析の方法」)で、この PC でいちばん速い組み合わせ(CPU / GPU・同時に処理する本数など)を調べ、そのまま使えます</li>
+  <li><b>ノート PC の省電力の設定に注意</b>: Mac の「低電力モード」や Windows の省電力の設定がオンだと、CPU が抑えられて解析がかなり遅くなります(M2 の Mac で約 3 分の 1)。電源につなぎ、省電力をオフにして使ってください</li>
+  <li>録画の解像度が高いほど、動画を開く作業(解読)に時間がかかります</li>
+</ul>
+
+<h2 id="testenv">動作を確かめた PC</h2>
+<p>作者が、次の PC で動作を確かめています。ほかの PC でも、OS と Python の版が合っていれば動く見込みですが、保証はしていません。このマニュアルに書いてある速さや大きさは、これらの PC と作者の録画で測った目安です。PC や録画によって変わります。</p>
+<table>
+  <tr><th>OS</th><th>PC</th><th>検出に使う GPU</th></tr>
+  <tr><td class="k">Windows 11</td><td>AMD Ryzen 7 7840HS・メモリ 64 GB</td><td>内蔵の Radeon 780M</td></tr>
+  <tr><td class="k">Windows 11</td><td>Intel Core i3-8130U・メモリ 16 GB(ノート PC)</td><td>内蔵の UHD 620</td></tr>
+  <tr><td class="k">macOS 26 Tahoe</td><td>MacBook Pro 2022(Apple M2・メモリ 24 GB)</td><td>Apple シリコンの GPU</td></tr>
+  <tr><td class="k">macOS 13 Ventura</td><td>MacBook Pro 2017(Intel の Mac。非推奨)</td><td>使えない(CPU だけ)</td></tr>
+</table>
+<p>Windows 10 と NVIDIA の GPU(設定は入っています)では、まだ確かめていません。Linux には対応していません。</p>
+<p>Python は 3.12・3.13・3.14 で確かめています(Intel の Mac は 3.12 だけ)。<b>おすすめは 3.14</b> です(どの PC でも 3.12 と同じ結果でした)。いくつも入っていれば、準備(setup)は新しい版から選びます。3.11 以前では準備ができません。</p>
+<p>すでに 3.12 などで準備した PC で 3.14 に切り替えるには、3.14 を入れてから <code>stop.bat</code>(Mac は <code>stop.command</code>)でツールを止め、ツールのフォルダの <code translate="no">.venv</code> フォルダを削除して、<code>setup.bat</code>(Mac は <code>setup.command</code>)をもう一度実行します。<code translate="no">.venv</code> は、削除しない限り作ったときの版のまま使われます(新しい版が入っていれば、準備のときに案内が出ます。3.14 が見つからないときも知らせます)。PC に入っている版は、PowerShell の <code translate="no">py -0p</code> で確かめられます。 <b>.venv を作った Python を消すと、ツールが起動できなくなります</b>(古い Python を消すときは、先に新しい版で <code translate="no">.venv</code> を作り直してください)。録画・解析結果・設定はそのまま残ります。</p>
+<p><b>Mac は Apple シリコン(M1 以降)をおすすめします。Intel のプロセッサの Mac は非推奨です</b>。macOS 13(Ventura)以上なら動きますが、GPU を使えず解析は CPU だけになるため、時間がかかります(上の MacBook Pro 2017 で、3 分の録画に約 1 分)。macOS 12 以下の Intel の Mac では使えません。</p>
+
+<h2 id="trouble">困ったとき</h2>
+<table class="trouble">
+  <tr><th>こんなとき</th><th>どうする</th></tr>
+  <tr><td class="k">画面が開かない</td><td>サーバーが止まっています。ツールのフォルダの中の <code>Mac</code> フォルダの <code>start.command</code>(Mac)/ <code>Windows</code> フォルダの <code>start.bat</code>(Windows)を実行してください。画面に出る案内のフォルダの場所を押すとコピーできるので、エクスプローラーのアドレス欄(Mac は Finder で ⌘ + Shift + G)に貼り付けるとそのフォルダが開きます</td></tr>
+  <tr><td class="k">「⟳ 再起動」で戻らない</td><td>ツールのフォルダの <code>server.log</code> を開いてください(メモ帳・テキストエディットで開けます)。起動・再起動・断った理由・起動に失敗したときのエラーが、時刻付きで残っています。「ジョブが … 件」なら処理キューの処理が終わってから、「ポート … が空きませんでした」なら <code>stop.bat</code>(Mac は <code>stop.command</code>)で止めてから起動し直してください。それ以外のエラーは、その行を <a href="https://github.com/tkcob1985/trim-people/issues" target="_blank" rel="noopener">GitHub の Issues</a> に書いてください</td></tr>
+  <tr><td class="k">動画が再生できない</td><td>H.265 の録画は、ブラウザによっては再生できません。<span class="ui">環境チェック</span> の「ブラウザ」の項目を確かめてください。Windows では「HEVC ビデオ拡張機能」が必要なことがあります</td></tr>
+  <tr><td class="k">人がいるのに消える</td><td>しきい値を下げる、検出する範囲を確かめる、<span class="ui">削除される部分を一覧で見る</span> で「要確認」を見る、モデルを「標準」以上に</td></tr>
+  <tr><td class="k">人がいないのに残る</td><td>しきい値を上げる(屋外は 0.55 前後)、検出する範囲で道路などを外す、いつも人と判定される置物などは「無視する範囲」で囲む、「最小の人物サイズ」を上げる</td></tr>
+  <tr><td class="k">解析が遅い</td><td>省電力の設定を確かめる、<span class="ui">⏱ この動画で速さを測る</span> で速い組み合わせを選ぶ</td></tr>
+  <tr><td class="k">Mac の Safari でプレビューの絵が出ない</td><td>Safari は非推奨です(使えますが、監視カメラの録画(H.265)は、Safari では絵が出ないことがあります)。Safari で開くと、その旨と「このまま続けるか」を聞く画面が出ます(「次回からこのメッセージを表示しない」も選べます)。絵が出ないときは Chrome(または Edge)で開いてください。書き出した動画は QuickTime Player でも再生できます。</td></tr>
+  <tr><td class="k">再生が止まる・絵が崩れる</td><td>録画が壊れている可能性があります。<span class="ui">破損・コマの速さをチェック</span> で確かめてください。プレビューは壊れた箇所を自動で飛ばします。書き出した動画で起きるときは、<a href="#damage-auto">詳細設定</a> で「残す区間の全部のコマを調べる」にして書き出し直してください</td></tr>
+  <tr><td class="k">「⚠ 再起動が必要です」と出る</td><td>プログラムが更新されています。処理が止まっているときに <span class="ui">⟳ 再起動</span> を押してください</td></tr>
+  <tr><td class="k">「⚠ setup.bat(Mac は setup.command)をもう一度実行してください」と出る</td><td>新しい版で、必要な部品(AI や動画の書き出しの部品)の版が変わりました。<span class="ui">環境チェック</span> の「部品の版」に、どの部品かが出ます。処理が止まっているときに <code>stop.bat</code>(Mac は <code>stop.command</code>)でツールを止め、<code>setup.bat</code>(Mac は <code>setup.command</code>)を実行してから、<code>start.bat</code>(Mac は <code>start.command</code>)で起動してください。ツールが動いたまま setup を実行すると、何も変えずに「先に止めてください」と案内して止まります。2 回目からの setup は、部品の入れ替えだけなので初回より早く終わります</td></tr>
+  <tr><td class="k">3.14 を入れたのに、<span class="ui">環境チェック</span> の Python が古い版のまま</td><td>準備(setup)は、<code>.venv</code> フォルダを作ったときの Python を使い続けます。まず PowerShell で <code translate="no">py -0p</code> を実行し、一覧に 3.14 が出るか確かめてください(出なければ 3.14 が入っていません。python.org から入れ直し、最初の画面で「Add python.exe to PATH」にチェック)。出たら、処理が止まっているときに <code>stop.bat</code> でツールを止め、ツールのフォルダの <code translate="no">.venv</code> フォルダを削除して <code>setup.bat</code> を実行します。最初に <code translate="no">Using: py -3.14</code> と出れば切り替わります。3.14 が見つからないときや、<code translate="no">.venv</code> が古い版のときは、setup の最初と最後に英語の案内(Note)が出ます(Mac は <code>stop.command</code>・<code>setup.command</code>。Intel の Mac は 3.12 だけ)</td></tr>
+  <tr><td class="k">start.bat(Mac は start.command)で「<span translate="no">The Python that .venv was made with cannot be found</span>」と出て、画面が開かない</td><td>ツールの部品を入れた <code translate="no">.venv</code> フォルダは、作ったときの Python を使います。その Python を消したり入れ替えたりすると、ツールが起動できなくなります。ツールのフォルダの <code translate="no">.venv</code> フォルダを削除して <code>setup.bat</code>(Mac は <code>setup.command</code>)を実行し、もう一度 <code>start.bat</code> で起動してください。録画・解析結果・設定は消えません。Python が 1 つも入っていなければ、先に python.org から入れてください(おすすめは 3.14。入っている版は PowerShell の <code translate="no">py -0p</code> で確かめられます)</td></tr>
+  <tr><td class="k">「動画を開く」「出力を開く」の枠が橙・赤になった</td><td>そのドライブの空き容量が少なくなっています(橙 = 20 GiB 未満、赤 = 5 GiB 未満。ボタンにカーソルを合わせると残りの量)。出力フォルダの空きが足りないと、書き出しが途中で止まることがあります。要らないファイルを消すか、<span class="ui">⚙️ 詳細設定</span> の「フォルダ」の欄で、出力フォルダを空きの多いドライブに変えてください</td></tr>
+  <tr><td class="k">エラーが出た・おかしな動きをする</td><td>画面上部の <span class="ui">📋 ログ</span> を開いて <span class="ui">コピー</span> を押し、何をしたときに起きたかを書き添えて <a href="https://github.com/tkcob1985/trim-people/issues" target="_blank" rel="noopener">GitHub の Issues</a> に貼り付けてください(誰でも読めるので、貼り付ける前に中身を確かめてください。<a href="#log">ログ</a>)。記録の細かさが「簡易」のときは「標準」に変えて、もう一度同じ操作をしてからコピーすると原因を調べやすくなります</td></tr>
+  <tr><td class="k">正しく動いているか不安</td><td><span class="ui">環境チェック</span> の <span class="ui">▶ 自動テストを実行</span> で、計算や書き出しが正しく動くかを数秒で確かめられます</td></tr>
+</table>
+
+<h2 id="license">著作権とライセンス</h2>
+<p>本ソフトを使うには <a href="/terms" target="tp_terms">利用規約</a> への同意が必要です(初めて開いたときに画面に出ます。同意したあとも、画面左上のタイトルの右の「利用規約」からいつでも読めます)。</p>
+<p><b>監視カメラデータ削減</b> Copyright (C) 2026 karry(tkcob)</p>
+<p>このツールは <b>GNU Affero General Public License v3.0(AGPL-3.0)またはそれ以降のバージョン</b> で公開しています(全文はツールのフォルダの <code>LICENSE</code>)。誰でも無料で使い、改造し、配ることができます(商用も可)。改造したものを配ったり、ネットワーク越しに使わせたりするときは、そのソースも AGPL-3.0 で公開してください。このツールは無保証です。</p>
+<p>このツールは、次のソフトを利用しています。各ソフトの著作権はそれぞれの作者にあり、それぞれのライセンス(利用条件)に従って使っています。</p>
+<table>
+  <tr><th>ソフト</th><th>役割</th><th>ライセンス</th></tr>
+  <tr><td class="k">Ultralytics YOLO</td><td>人物検出(AI)。プログラム本体はセットアップのとき、モデルは初めて使うときにダウンロード</td><td>AGPL-3.0</td></tr>
+  <tr><td class="k">PyTorch</td><td>AI の計算</td><td>BSD 系</td></tr>
+  <tr><td class="k">OpenCV</td><td>動画の読み込み・画像処理</td><td>Apache-2.0</td></tr>
+  <tr><td class="k">FFmpeg 9.0 系(imageio-ffmpeg 0.8.2 に同梱)</td><td>動画の書き出し・解読</td><td>GPL(この同梱版は x264 / x265 を含む)</td></tr>
+  <tr><td class="k">Flask</td><td>画面を出すサーバー</td><td>BSD-3-Clause</td></tr>
+  <tr><td class="k">ONNX Runtime(DirectML)</td><td>Windows で GPU を使う人物検出</td><td>MIT</td></tr>
+  <tr><td class="k">NumPy</td><td>計算</td><td>BSD 系</td></tr>
+</table>
+<p>このマニュアルの、公園を犬と歩く人の映像は <a href="https://www.pexels.com/ja-jp/video/9632447/" target="_blank" rel="noopener">Pexels の動画</a>を加工したものです。この映像には <a href="https://www.pexels.com/license/" target="_blank" rel="noopener">Pexels の利用条件</a>が適用され、AGPL-3.0 の対象ではありません(映像だけを取り出して配ることはできません)。写っている人や Pexels が、このツールをすすめているわけではありません。</p>
+<div class="tip">このツールを他の人に配るときは、ソースの場所(公開している GitHub の URL など)を添えてください。改造して配る場合も、改造後のソースを AGPL-3.0 で公開する必要があります(Ultralytics YOLO を含め、AGPL-3.0 の条件)。</div>
+
+<h2 id="privacy">安全とプライバシー</h2>
+<p>このツールは、<b>準備が済んだあとは、すべての作業をこの PC の中だけで行います</b>。クラウドのサービスは使わず、アカウントの登録も要りません。</p>
+<ul>
+  <li><b>録画・解析結果・設定は、インターネットに送りません</b>。解析(AI による人の検出)も書き出しも、この PC の CPU・GPU で行います</li>
+  <li><b>動作の記録(<a href="#log">ログ</a>)は、この PC の中に残すだけです</b>。送るのは、自分でコピーして貼り付けたときだけです</li>
+  <li><b>使い方の記録(利用統計)も送りません</b>。AI の部品(Ultralytics)が既定で送る匿名の利用統計も、このツールでは止めています</li>
+  <li>画面はブラウザで開きますが、つながる先はこの PC の中で動いているツールだけです(アドレスの <code>127.0.0.1</code> は「この PC 自身」の意味)。ほかの PC やスマートフォンからは開けません</li>
+  <li>インターネットを使うのは、<b>準備のとき</b>(部品のダウンロード)と、<b>AI のモデルを初めて使うとき</b>(5〜45 MB のダウンロード)と、<b>新しいバージョンの確認</b>(最初の設定は 1 週間に 1 回。配布先の GitHub からバージョンの番号を読むだけで、録画や設定は送りません。詳細設定で「しない」にできます)だけです。インターネットにつながっていなくても使えます</li>
+</ul>
+<div class="tip">録画には人の姿や声が写っています。書き出した動画を人に渡すときやクラウドに保存するときは、写っている人のプライバシーに気をつけてください(それはツールの外での扱いになります)。</div>
+
+<h2 id="data">データの置き場所</h2>
+<ul>
+  <li>解析結果と、残す区間の手動の調整(<code>.trim_people/edits</code>): 動画フォルダの中の <code>.trim_people</code> フォルダ(録画そのものは変更しません)</li>
+  <li>書き出した動画: 出力フォルダ(既定は動画フォルダの中の <code>trimmed</code>)</li>
+  <li>動作の記録(ログ): ツールのフォルダの <code>logs</code>(1 日 1 ファイル。残す期間を過ぎると消えます)と <code>server.log</code>(起動・再起動の記録)</li>
+  <li>設定: ツールのフォルダの <code>config.json</code>。<span class="ui">詳細設定</span> で書き出して別の PC に持っていけます</li>
+</ul>
+<h2 id="uninstall">アンインストール</h2>
+<p>このツールは Windows のレジストリやスタートメニューに何も書き込みません。<b>ツールのフォルダを消せば、ほぼ元どおり</b>です。</p>
+<table>
+  <tr><th>順番</th><th>Windows</th><th>Mac</th></tr>
+  <tr><td class="k">1. 止める</td><td><code>Windows</code> フォルダの <code>stop.bat</code> を実行(黒いウィンドウを閉じても止まります)</td><td><code>Mac</code> フォルダの <code>stop.command</code> を実行</td></tr>
+  <tr><td class="k">2. 残したいものを取り出す</td><td colspan="2">設定は <span class="ui">詳細設定</span> で書き出せます(名前付きの設定・設定適用のルールなど)。書き出した動画は出力フォルダ(既定は動画フォルダの中の <code>trimmed</code>)にあります</td></tr>
+  <tr><td class="k">3. ツールのフォルダを消す</td><td colspan="2">フォルダを丸ごと削除します。部品一式(<code>.venv</code>、約 1.2GB)・モデル・設定(<code>config.json</code>)が入っています</td></tr>
+  <tr><td class="k">4. 解析結果(必要なら)</td><td colspan="2">動画フォルダごとの隠しフォルダ <code>.trim_people</code>(解析結果。録画そのものではありません)と <code>trimmed</code> を削除</td></tr>
+  <tr><td class="k">5. キャッシュ(必要なら)</td><td><code>%LOCALAPPDATA%\pip\Cache</code>(数百 MB)、<code>%APPDATA%\Ultralytics</code></td><td><code>~/Library/Caches/pip</code>、<code>~/Library/Application Support/Ultralytics</code></td></tr>
+  <tr><td class="k">6. ブラウザ(必要なら)</td><td colspan="2">画面の控えと表示の記憶が残ります。Edge なら「設定 → Cookie とサイトのアクセス許可 → 127.0.0.1:8765」から削除</td></tr>
+  <tr><td class="k">7. 入れたソフト(必要なら)</td><td>「設定 → アプリ」から、ほかで使っていない Python(Git を入れたなら Git も)を削除。<b>Microsoft Visual C++ 再頒布可能パッケージは残すのがおすすめ</b>(他のアプリもよく使います)</td><td>ほかで使っていない Python を「アプリケーション」フォルダから削除</td></tr>
+</table>
+</div>
+<p style="margin-top:40px;color:var(--muted);font-size:calc(13px * var(--fs, 1))"><span id="ver2"></span> © 2026 karry(tkcob)</p>
+</main>
+</div>
+<script src="/static/help.js"></script>
+<script>
+// 設定項目の説明の表は、画面の「?」と同じ説明(static/help.js の HELP)から作る
+const GROUPS = [
+  ['1. 解析の設定(再解析が必要)', 're', ['model', 'interval', 'imgsz']],
+  ['⚙ 解析の方法(速さ)', 're', ['accelSel', 'kfChk', 'hwdecSel', 'chunkSel']],
+  ['2. 残す区間の調整(すぐ反映)', 'inst', ['targets', 'still_v', 'motion', 'mthr', 'o_roi', 'roi_pt', 'o_roi_ex', 'conf', 'conf_a', 'conf_v', 'padb', 'pada', 'gap', 'minseg', 'minbox']],
+  ['3. 書き出し', '', ['copyMode', 'gap_mode', 'tl_speed', 'tl_key', 'enc_hw', 'enc_codec', 'enc_mode', 'crf', 'bitrate', 'enc_speed', 'enc_height', 'audio_br', 'exists']],
+  ['処理キュー', '', ['pauseBtn', 'workersSel', 'exportFirst', 'notifyDone', 'hideDone', 'autoBtn']],
+];
+const NAMES = { model: 'モデル', interval: '解析間隔', imgsz: '解析解像度', accelSel: '人物検出に使う装置', kfChk: 'キーフレームを使って解析',
+  hwdecSel: '動画の読み込みに GPU', chunkSel: '長い動画を分けて解析', targets: '検出対象と信頼度しきい値', still_v: '止まっている乗り物を無視', motion: '動き検出', mthr: '動きとみなす画面の変化',
+  o_roi: '検出する範囲', roi_pt: '範囲に入るかの判断', o_roi_ex: '無視する範囲', conf: '信頼度しきい値(人)', conf_a: '信頼度しきい値(動物)', conf_v: '信頼度しきい値(乗り物)', minbox: '最小の人物サイズ', padb: '検出前に残す', pada: '検出後に残す',
+  gap: '空白をつなげる間隔', minseg: '短い区間を捨てる', copyMode: '高速モード', gap_mode: '人がいない部分', tl_speed: '早送りの倍率', tl_key: '残すキーフレーム', enc_hw: '圧縮に使う装置', enc_codec: '形式',
+  enc_mode: '画質の決め方', crf: '画質', bitrate: 'ビットレート', enc_speed: '圧縮の速さ', enc_height: '解像度', audio_br: '音声', exists: '同じ名前のファイルがあるとき',
+  autoBtn: '自動処理の設定', pauseBtn: '⏸ 一時停止 / ▶ 再開', workersSel: '同時に処理する本数', exportFirst: '書き出しを優先する', notifyDone: 'すべて終わったら知らせる', hideDone: '終わった処理は一覧から自動で消す' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const H = window.TPHelp.HELP;
+document.getElementById('settingsTables').innerHTML = GROUPS.map(([title, z, ids]) =>
+  `<h3 class="${z ? 'zone-' + z : ''}">${esc(title)}</h3><table><tr><th>項目</th><th>説明</th></tr>` +
+  ids.filter(id => H[id]).map(id => `<tr><td class="k">${esc(NAMES[id] || id)}</td><td><b>${esc(H[id][0])}</b><br>${esc(H[id][1])}</td></tr>`).join('') +
+  '</table>').join('');
+// バージョン
+fetch('/api/config').then(r => r.json()).then(c => { if (c.version) { document.getElementById('ver').textContent = 'バージョン ' + c.version; document.getElementById('ver2').textContent = 'バージョン ' + c.version + ' ・'; } }).catch(() => {});
+// かんたん版 / くわしい版(0.9.83)。選んだ方はこのブラウザが覚える(初めては かんたん版)。
+// くわしい版の中の見出しへのリンク(/manual#license など)で開かれたら、くわしい版にする
+const toc = document.getElementById('toc');
+const MODE_HINT = { easy: '初めての方向けに、使い始めるのに必要なことだけを短くまとめています。', full: 'すべての機能・設定・仕組みの説明です。目次から読みたいところへ移れます。' };
+function setMode(mode, save = true) {
+  document.getElementById('easy').hidden = mode !== 'easy';
+  document.getElementById('full').hidden = mode !== 'full';
+  document.querySelectorAll('.mode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  document.getElementById('modeHint').textContent = MODE_HINT[mode];
+  toc.innerHTML = '<b>目次</b>';
+  document.querySelectorAll(`#${mode} h2[id], #${mode} h3[id]`).forEach(h => {
+    const a = document.createElement('a'); a.href = '#' + h.id; a.textContent = h.textContent;
+    if (h.tagName === 'H3') a.className = 'sub';
+    toc.appendChild(a);
+  });
+  if (save) try { localStorage.setItem('tp_manual_mode', mode); } catch (e) {}
+  updateToc();
+}
+// 今読んでいる所を目次で明るくする(0.9.118)。画面の上から 1/4 までに来た最後の見出しを「今の場所」にする。
+// いちばん下まで読んだときは、最後の見出しにする(短い節が画面に収まって上まで来ないため)
+function updateToc() {
+  const links = [...toc.querySelectorAll('a')];
+  if (!links.length) return;
+  const line = innerHeight / 4;
+  let cur = null;
+  for (const a of links) {
+    const h = document.getElementById(a.getAttribute('href').slice(1));
+    if (h && h.getBoundingClientRect().top <= line) cur = a;
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = links[links.length - 1];
+  for (const a of links) a.classList.toggle('on', a === cur);
+  if (cur) {   // 目次が長くて隠れていたら、見える所まで動かす
+    const n = toc.getBoundingClientRect(), r = cur.getBoundingClientRect();
+    if (r.top < n.top + 30 || r.bottom > n.bottom - 10) toc.scrollTop += r.top - n.top - n.height / 3;
+  }
+}
+addEventListener('scroll', () => updateToc(), { passive: true });   // 見出しは 40 ほどなので毎回調べても軽い
+addEventListener('resize', () => updateToc());
+const goTo = id => { const h = document.getElementById(id); if (h) setTimeout(() => h.scrollIntoView({ behavior: 'instant' }), 50); };
+document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { setMode(b.dataset.mode); scrollTo({ top: 0, behavior: 'instant' }); });
+// かんたん版の「くわしく」: くわしい版に切り替えて、その節へ
+document.querySelectorAll('a[data-full]').forEach(a => a.onclick = e => {
+  e.preventDefault(); setMode('full'); history.replaceState(null, '', a.getAttribute('href')); goTo(a.getAttribute('href').slice(1));
+});
+let saved = 'easy';
+try { saved = localStorage.getItem('tp_manual_mode') === 'full' ? 'full' : 'easy'; } catch (e) {}
+const target = location.hash && document.getElementById(location.hash.slice(1));
+setMode(target && document.getElementById('full').contains(target) ? 'full' : saved, !target);
+// #license などで開かれたら、表を作り終えてからその見出しへ(表の分だけ位置がずれるため)
+if (target) goTo(target.id);
+// チュートリアルは本番画面で動く(本番画面を開いて始める)
+document.getElementById('tourBtn').onclick = () => {
+  if (window.opener && !window.opener.closed) {
+    try { window.opener.TPTour.start(); window.opener.focus(); return; } catch (e) {}
+  }
+  location.href = '/?tour=1';
+};
+</script>
+<script>
+// 押した瞬間に輪を出す(0.9.75。CSS の tp-press。押すたびに最初から)
+addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (!b || b.disabled) return;
+  b.classList.remove('tp-press'); void b.offsetWidth; b.classList.add('tp-press');
+}, true);
+addEventListener('animationend', e => { if (e.animationName === 'tp-press') e.target.classList.remove('tp-press'); }, true);
+</script>
+</body>
+</html>

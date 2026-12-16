@@ -1,0 +1,23 @@
+# 仮想環境(setup.bat / pip で作り直せる)
+.venv/
+__pycache__/
+*.pyc
+
+# この PC だけの設定・記録(フォルダの場所・速度の記録など)。ひな形は config.example.json
+# 名前付きの設定・ルールは画面の「設定ファイル」でエクスポートして持ち運ぶ
+config.json
+config.json.bak
+config.json.writing
+# 動作の記録(画面の「ログ」。0.9.140)
+logs/
+
+# モデル(初めて使うときに自動でダウンロード / GPU 用は自動で変換して作られる)
+*.pt
+*_dml.onnx
+*.onnx
+
+# 一時ファイル
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

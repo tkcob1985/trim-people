@@ -1,0 +1,1046 @@
+<!doctype html>
+<!-- 監視カメラデータ削減  Copyright (C) 2026 karry(tkcob)
+     SPDX-License-Identifier: AGPL-3.0-or-later  (全文は LICENSE。このプログラムは無保証です) -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/static/font-size.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>解析設定の比較 - 監視カメラデータ削減</title>
+<script>
+// 比較画面は本番画面の「⚖ 解析設定を比較」から開いたときだけ表示する(0.9.115 から同じタブで開く。印は sessionStorage の tp_cmp_ok)。ブックマークやアドレスの直接入力など
+// 直リンクで開かれたときは、何も表示せずに本番画面へ移る(本番画面から開いたタブなら再読み込みしても表示)
+(function () {
+  let ok = false;
+  try { ok = !!window.opener || sessionStorage.getItem('tp_cmp_ok') === '1'; } catch (e) {}
+  if (!ok) { location.replace('/'); document.documentElement.style.display = 'none'; return; }
+  try { sessionStorage.setItem('tp_cmp_ok', '1'); } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #eef0f3; --line: #dde1e6;
+  --text: #1c2026; --muted: #69727d; --accent: #1f9d55; --accent-soft: #d6f2e1;
+  --cut: #d9dde2; --warn: #c2410c; --play: #e11d48; --run: #2563eb; --run-soft: #dbe7fd;
+  --pA: #2563eb; --pB: #d97706; --pC: #c026d3;
+  --re: #c2410c; --re-soft: #fff1e8; --inst: #15803d; --inst-soft: #eaf7ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --panel: #1a1e24; --panel-2: #222830; --line: #2e353f;
+    --text: #e6e9ed; --muted: #8b95a1; --accent: #34d399; --accent-soft: #123b2b;
+    --cut: #2b313a; --warn: #fb923c; --play: #fb7185; --run: #60a5fa; --run-soft: #17294a;
+    --pA: #60a5fa; --pB: #fbbf24; --pC: #e879f9;
+    --re: #fb923c; --re-soft: #2a1b12; --inst: #34d399; --inst-soft: #11261d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: calc(14px * var(--fs, 1))/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+/* チェックボックスは標準(約 13 ピクセル)の約 1.5 倍に(0.9.48、ユーザー指定。押しやすく・見やすく) */
+input[type=checkbox] { width: 19px; height: 19px; flex-shrink: 0; vertical-align: middle; cursor: pointer; }
+button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .5; cursor: default; }
+/* ボタンの地の色は、周りの背景と必ず違う色にする(同じだと見落とす)。灰色の枠の中では白地 + 濃い枠 */
+.pat .st button:not(.primary) { background: var(--panel); border-color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.sm { padding: 2px 8px; font-size: calc(12px * var(--fs, 1)); }
+select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+  background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: calc(16px * var(--fs, 1)); margin: 0; }
+header a { color: var(--run); font-size: calc(13px * var(--fs, 1)); text-decoration: none; }
+header .sp { flex: 1; }
+#videoSel { max-width: min(520px, 60vw); }
+main { padding: 16px; max-width: 1400px; margin: 0 auto; }
+h2 { font-size: calc(12px * var(--fs, 1)); letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; font-weight: 600; }
+h2:first-child { margin-top: 0; }
+.hint { font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+
+/* ---------- patterns ---------- */
+.pats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pat { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--pc); border-radius: 8px; padding: 10px 12px; }
+.pat.off { opacity: .55; }
+.pat .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pat .hd b { font-size: calc(16px * var(--fs, 1)); color: var(--pc); }
+.pat .hd label { display: flex; gap: 4px; align-items: center; font-size: calc(12px * var(--fs, 1)); cursor: pointer; }
+.pat .hd .sp { flex: 1; }
+.pat .hd .loadSel { font-size: calc(12px * var(--fs, 1)); padding: 1px 4px; max-width: 46%; }
+.presetmgr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: calc(13px * var(--fs, 1)); margin: 0 0 10px; }
+.presetmgr select { padding: 2px 6px; min-width: 10em; }
+.pat .grp { font-size: calc(11px * var(--fs, 1)); color: var(--muted); font-weight: 600; margin: 8px 0 4px; letter-spacing: .04em; }
+.pat .f { margin-bottom: 6px; }
+.pat .f label { display: flex; justify-content: space-between; font-size: calc(12px * var(--fs, 1)); }
+.pat .f label output { font-variant-numeric: tabular-nums; color: var(--muted); }
+/* 本番と違う項目の印 ●(0.9.126): 名前の後ろに足すと名前が折り返して高さが変わったので、項目の左の外側に置く(幅を取らない)。
+   名前は 1 行に収め、入りきらなければ「…」(全体はカーソルを合わせると出る) */
+.pat .f { position: relative; }
+.pat .f.diff::before { content: "●"; position: absolute; left: -8px; top: 1px; color: var(--pc); font-size: calc(8px * var(--fs, 1)); line-height: 14px; }
+.pat .f label { gap: 4px; }
+.pat .f label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pat .f label output { flex: none; white-space: nowrap; }
+.pat input[type=range] { width: 100%; accent-color: var(--pc); margin: 0; }
+.pat .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pat .row2 select { width: 100%; }
+.pat .st { font-size: calc(12px * var(--fs, 1)); padding: 6px 8px; border-radius: 6px; background: var(--panel-2); margin: 8px 0; min-height: 2.6em; }
+.pat .st.run { background: var(--run-soft); color: var(--run); }
+.pat .st.ok { background: var(--accent-soft); color: var(--accent); }
+.pat .bar { height: 3px; background: var(--cut); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.pat .bar i { display: block; height: 100%; background: var(--run); }
+.pat .acts { display: flex; gap: 6px; }
+.pat .acts button { flex: 1; }
+.pat .acts .adopt { background: var(--pc); border-color: var(--pc); color: #fff; font-weight: 600; }
+.pat .acts2 { margin-top: 6px; }
+.pat .meth { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--zc); }
+.pat .meth select { width: 100%; }
+/* 再解析が必要な設定(オレンジ)と、すぐ反映される設定(緑)を色分け */
+.zone { border: 1px solid var(--zc); border-left-width: 4px; background: var(--zs); border-radius: 7px; padding: 6px 8px 2px; margin-bottom: 8px; }
+.zone.re { --zc: var(--re); --zs: var(--re-soft); }
+.zone.inst { --zc: var(--inst); --zs: var(--inst-soft); }
+/* すぐ反映の項目は 2 列に並べて高さを詰める(0.9.125、ユーザー指定「下の動画と同じ画面に入れたい」。試し) */
+.pat .zone.inst { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
+.pat .zone.inst .zone-tag { grid-column: 1 / -1; }
+.pat .zone.inst .f[hidden] { display: none; }
+.tg label { display: flex; gap: 3px; align-items: center; cursor: pointer; }
+/* 検出対象のチェックの横に、その種類のしきい値のスライダー(0.9.127、ユーザー指定)。選んでいない種類は薄く・動かせない */
+.pat .zone.inst .tgf, .pat .zone.inst .wide { grid-column: 1 / -1; }
+.tg { display: grid; gap: 2px; font-size: calc(12px * var(--fs, 1)); }   /* 種類ごとに 1 行(0.9.128。本番と同じ形) */
+.pat .f.tgrow { display: flex; align-items: center; gap: 4px; margin: 0; }
+.pat .f.tgrow .tgl { flex: none; width: 64px; justify-content: flex-start; margin: 0; font-size: calc(12px * var(--fs, 1)); white-space: nowrap; }   /* 名前の幅をそろえてスライダーの位置を合わせる */
+.pat .f.tgrow input[type=range] { flex: 1; min-width: 0; }
+.pat .f.tgrow output { flex: none; width: 30px; text-align: right; font-size: calc(11px * var(--fs, 1)); font-variant-numeric: tabular-nums; color: var(--muted); }
+.pat .f.tgrow.dis input[type=range], .pat .f.tgrow.dis output, .pat .f.dis[data-k=mthr] input, .pat .f.dis[data-k=mthr] output { opacity: .35; }
+/* 止まっている乗り物を無視(0.9.188)。乗り物を選んでいないときは薄く・押せない */
+.pat .f.stillf { margin: 3px 0 0; font-size: calc(12px * var(--fs, 1)); }
+.pat .f.stillf label { justify-content: flex-start; align-items: center; gap: 4px; cursor: pointer; }   /* 文字をチェックのすぐ右に(左寄せ) */
+.pat .f.stillf.dis { opacity: .45; }
+.zone-tag { font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--zc); margin-bottom: 4px; }
+.pat .zone input[type=range] { accent-color: var(--zc); }
+.pat .zone select { border-color: var(--zc); }
+.cw { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: calc(13px * var(--fs, 1)); }
+.runbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+
+/* ---------- player ---------- */
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.player { position: relative; background: #000; border-radius: 8px; overflow: hidden; }
+.player video { display: block; width: 100%; max-height: 58vh; }
+.player canvas { position: absolute; inset: 0; pointer-events: none; }
+/* 動画の高さを変える(0.9.79、ユーザー指定「縦サイズを自由に。小さくはできるが大きくはできない、空いた所は黒」) */
+.player.sized video { height: var(--vh); max-height: none; object-fit: contain; }
+.vresize { height: 10px; margin: -8px 0 -4px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.vresize i { width: 64px; height: 4px; border-radius: 2px; background: var(--muted); opacity: .6; }
+.vresize:hover i, .vresize.drag i { background: var(--run); opacity: 1; }
+.controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: calc(13px * var(--fs, 1)); }
+.controls .grp { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.controls label { display: flex; gap: 4px; align-items: center; cursor: pointer; user-select: none; }
+.controls .k { color: var(--muted); font-size: calc(12px * var(--fs, 1)); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.controls .segnav { flex-wrap: nowrap; white-space: nowrap; margin-left: auto; }   /* 前・次は折り返すときも一緒に */
+/* 前・次の検出区間のボタン(0.9.110): 地が周りと似ていて見分けにくかったので、薄い青の地に青い枠と文字(ユーザー指摘) */
+.segnav button { background: var(--run-soft); border: 1px solid var(--run); color: var(--run); font-weight: 600; }
+.segnav button:hover:not(:disabled) { background: var(--run); color: #fff; }
+/* 再生の操作(0.9.78。本番画面 index.html の .transport / .rates と同じ) */
+.transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.transport > button { background: var(--panel); border-color: var(--muted); padding: 4px 12px; }
+.transport > button#playBtn { background: var(--run); border-color: var(--run); color: #fff; font-weight: 600; min-width: 8.5em; }
+.transport > button#playBtn:hover:not(:disabled) { filter: brightness(1.08); }
+.transport > button.skip { padding: 4px 9px; }
+.transport > button#muteBtn { margin-left: auto; }
+.transport > button#muteBtn.on { background: var(--run-soft); border-color: var(--run); color: var(--run); font-weight: 600; }
+.ratebox { display: flex; gap: 6px; align-items: center; margin-left: 8px; font-size: calc(13px * var(--fs, 1)); }
+.ratebox > label { display: flex; align-items: center; }
+.rates { display: inline-flex; align-items: center; }
+.rates button { background: var(--panel); border: 1px solid var(--muted); border-radius: 0; margin-left: -1px; padding: 3px 9px; min-width: 2.6em; }
+.rates button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.rates button:nth-last-child(2) { border-radius: 0 6px 6px 0; }
+.rates button.on { background: var(--run); border-color: var(--run); color: #fff; font-weight: 700; position: relative; }
+.rates .unit { margin-left: 5px; color: var(--muted); }
+/* ダークモードでは塗りつぶしのボタンの地が明るい色になるので、文字は暗い色に(0.9.101、ユーザー指定) */
+@media (prefers-color-scheme: dark) { .transport > button#playBtn, .rates button.on, button.primary, .pat .acts .adopt { color: #0b1220; } }
+
+.tls { position: relative; }
+.tlrow { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 6px; margin-bottom: 4px; }
+.tlrow b { text-align: center; }
+.tlrow canvas { width: 100%; height: 34px; display: block; border-radius: 4px; cursor: pointer; touch-action: none; }
+.zoombar { display: flex; align-items: center; gap: 4px; font-size: calc(12px * var(--fs, 1)); flex-wrap: wrap; }
+.zoombar button.sm { min-width: 28px; }
+.zoombar .zinfo { margin-left: 6px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.zoombar .zhint { margin-left: auto; color: var(--muted); }
+#tlOverview { width: calc(100% - 34px); margin-left: 34px; height: 15px; display: none; border-radius: 3px; cursor: pointer; touch-action: none; }
+.tlrow.off { opacity: .35; }
+#hover { position: absolute; transform: translateX(-50%); pointer-events: none; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.25); display: none; z-index: 5; }
+#hover img { display: block; width: 220px; min-height: 124px; background: #000; border-radius: 3px; }
+#hover div { font-size: calc(12px * var(--fs, 1)); text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---------- stats ---------- */
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; font-size: calc(13px * var(--fs, 1)); }
+th:first-child, td:first-child { text-align: left; color: var(--muted); font-weight: 500; }
+thead th { font-size: calc(14px * var(--fs, 1)); }
+tr:last-child td { border-bottom: 0; }
+td.best { font-weight: 700; }
+.seglists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.seglist { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--pc); border-radius: 8px; padding: 8px; max-height: 420px; overflow: auto; }
+.seglist .it { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: center; padding: 4px; border-radius: 6px; cursor: pointer; font-size: calc(12px * var(--fs, 1)); }
+.seglist .it:hover { background: var(--panel-2); }
+.seglist .it.cur { outline: 2px solid var(--play); }
+.seglist img { width: 96px; aspect-ratio: 16/9; object-fit: cover; background: #000; border-radius: 4px; display: block; }
+.seglist .t { font-variant-numeric: tabular-nums; }
+.seglist .u { color: var(--pc); font-size: calc(11px * var(--fs, 1)); font-weight: 600; }
+
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text);
+  padding: 18px 20px; width: min(520px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog h3 { margin: 0 0 10px; }
+dialog ul { margin: 6px 0 12px; padding-left: 18px; font-size: calc(13px * var(--fs, 1)); }
+dialog li.ch { font-weight: 600; }
+dialog label { display: flex; gap: 6px; align-items: flex-start; font-size: calc(13px * var(--fs, 1)); margin: 8px 0; cursor: pointer; }
+.dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: 10px 16px; border-radius: 8px; font-size: calc(13px * var(--fs, 1)); opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+#toast.show { opacity: 1; }
+/* 消えるまでの残り時間の線(0.9.199)。文字と同じ色を薄く、下の端に */
+#toast { overflow: hidden; }
+#toast .tbar { position: absolute; left: 8px; bottom: 4px; width: calc(100% - 16px); height: 1px; background: currentColor; opacity: .6;
+  transform-origin: left center; animation: tp-tbar linear forwards; }
+@keyframes tp-tbar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.empty { color: var(--muted); padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+
+@media (max-width: 900px) {
+  .pats, .seglists { grid-template-columns: 1fr; }
+}
+/* 選択欄(プルダウン): 灰色だと選べないように見えるので、白地＋はっきりした枠にする */
+select:not(:disabled) { background-color: var(--panel); border-color: color-mix(in srgb, var(--muted) 55%, var(--line)); cursor: pointer; }
+select:hover:not(:disabled), select:focus-visible { border-color: var(--focus); }
+select:disabled { opacity: .5; cursor: default; }
+/* 押した手ごたえ(0.9.75、ユーザー指定「押したのかがわかりにくい」): 押している間は少し沈んで暗くなり、
+   押した瞬間に青い輪が広がる(輪は script の tp-press。短く押しても見えるように) */
+button { transition: transform .08s, filter .08s, box-shadow .08s; }
+button:active:not(:disabled) { transform: translateY(1px) scale(.95); filter: brightness(.85); border-color: var(--run);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.35); transition-duration: 0s; }
+button.tp-press { animation: tp-press .4s ease-out; }
+@keyframes tp-press { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--run) 60%, transparent); }
+  to { box-shadow: 0 0 0 7px color-mix(in srgb, var(--run) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { button.tp-press { animation: none; } button:active:not(:disabled) { transform: none; } }
+</style>
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<header>
+  <h1>⚖ 解析設定の比較</h1>
+  <select id="videoSel" aria-label="比較する動画"></select>
+  <span class="sp"></span>
+  <a href="/" id="backLink">← 本番画面へ</a>
+</header>
+
+<main>
+  <div id="noVideo" class="empty" hidden>動画がありません。本番画面で動画フォルダを設定してください。</div>
+  <div id="body">
+    <h2>パターン(最大 3 つ)</h2>
+    <div class="hint" style="margin:-4px 0 8px"><span style="color:var(--re);font-weight:600">🔄 オレンジ</span>の項目は変更すると再解析が必要、<span style="color:var(--inst);font-weight:600">⚡ 緑</span>の項目は再解析なしですぐ反映されます。● は本番の設定と違う項目。解析の設定が同じパターンは解析結果を共有します。</div>
+    <div class="presetmgr"><label for="presetMgrSel">保存した設定</label>
+      <select id="presetMgrSel"></select>
+      <button class="sm" id="presetDelBtn">削除</button>
+      <span class="hint" style="margin:0">各パターンの「設定を読込」で読み込めます。削除しても本番の値は変わりません</span></div>
+    <div class="pats" id="pats"></div>
+    <div class="runbar">
+      <button class="primary" id="runBtn">比較解析を実行</button>
+      <span class="hint" id="runMsg"></span>
+      <label class="cw">比較解析の同時実行数
+        <select id="cmpWorkers"><option value="1">1(計測モード)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+    </div>
+    <div class="hint" id="cwHint" style="margin-top:6px"></div>
+
+    <h2>映像</h2>
+    <div class="view">
+      <div class="player"><video id="vid" controls preload="metadata" playsinline muted></video><canvas id="ov"></canvas></div>
+      <div class="vresize" id="vresize" role="separator" aria-orientation="horizontal" aria-label="動画の高さ" title="上下にドラッグで動画の高さを変えます(元の大きさより大きくはなりません)。ダブルクリックで元の大きさ"><i></i></div>
+      <!-- 再生の操作(0.9.78、ユーザー指定「比較画面の再生を本番画面に合わせて」。本番画面の .transport と同じ) -->
+      <div class="transport">
+        <button id="headBtn" type="button" title="最初に戻ります(「〇 の削減後」のときは、その最初の残す区間に。再生中ならそのまま続けます)">⏮ 先頭</button>
+        <button type="button" class="skip" data-skip="-30" title="30 秒戻ります">« 30 秒</button>
+        <button type="button" class="skip" data-skip="-10" title="10 秒戻ります">« 10 秒</button>
+        <button type="button" class="fstep" data-step="-1" title="1 コマ戻ります(一時停止します)。キーボードの , (読点のキー)でも">◀ 1コマ</button>
+        <button id="playBtn" type="button" title="再生 / 一時停止(スペースキーでも)">▶ 再生</button>
+        <button type="button" class="fstep" data-step="1" title="1 コマ進みます(一時停止します)。キーボードの . (句点のキー)でも">1コマ ▶</button>
+        <button type="button" class="skip" data-skip="10" title="10 秒進みます">10 秒 »</button>
+        <button type="button" class="skip" data-skip="30" title="30 秒進みます">30 秒 »</button>
+        <span class="ratebox"><label for="rateSel">再生速度</label>
+          <span id="rateSel" class="rates" role="group" aria-label="再生速度" title="再生の速さ。キーボードの [ ] でも変えられます(本番画面と共通)">
+            <button type="button" data-rate="0.25">0.25</button><button type="button" data-rate="0.5">0.5</button><button type="button" data-rate="1">1</button><button type="button" data-rate="1.5">1.5</button><button type="button" data-rate="2">2</button><button type="button" data-rate="4">4</button><button type="button" data-rate="8">8</button><button type="button" data-rate="16">16</button><span class="unit">倍</span>
+          </span></span>
+        <button id="muteBtn" type="button" title="音声を出す / 消す(このブラウザが覚えます。本番画面と共通)">🔇 音声オフ</button>
+      </div>
+      <div class="controls">
+        <div class="grp"><span class="k">人物の枠:</span><span id="boxToggles"></span></div>
+        <div class="grp"><span class="k">再生:</span>
+          <label><input type="radio" name="pv" value="-1" checked> 通常</label><span id="pvRadios"></span></div>
+        <div class="grp segnav"><button class="sm" id="prevSeg" title="前の検出区間の始まりへ移ります">◀ 前の検出区間</button><button class="sm" id="nextSeg" title="次の検出区間の始まりへ移ります">次の検出区間 ▶</button></div>
+      </div>
+      <div class="zoombar" id="zoomBar"></div>
+      <div class="tls" id="tls"><div id="hover"><img alt=""><div></div></div></div>
+      <canvas id="tlOverview" title="全体図: クリック・ドラッグで表示位置を移動"></canvas>
+      <div class="hint">色の帯が残す区間、白い棒が検出した位置(高さ＝信頼度)、黒い棒が動きで残る位置。帯をクリックするとその位置へ移動します。</div>
+    </div>
+
+    <h2>結果の比較</h2>
+    <table id="stats"></table>
+
+    <h2>残す区間</h2>
+    <div class="seglists" id="seglists"></div>
+  </div>
+</main>
+
+<dialog id="adoptDlg">
+  <form method="dialog" id="adoptForm">
+    <h3 id="adoptTitle"></h3>
+    <div class="hint">次の設定を本番の設定にします(● が今の本番と違う項目)。</div>
+    <ul id="adoptList"></ul>
+    <label id="adoptDetRow"><input type="checkbox" id="adoptDet" checked>
+      <span>この動画の解析結果も、このパターンの結果に置き換える<br><span class="hint">今の本番の解析結果は比較用として残ります</span></span></label>
+    <div class="hint">「← 本番画面へ」で戻ると、本番画面に反映した設定で表示されます。</div>
+    <div class="dlg-btns"><button value="cancel">キャンセル</button><button class="primary" value="ok" id="adoptOk">本番に反映</button></div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script src="/static/error-log.js"></script>
+<script src="/static/segments.js"></script>
+<script src="/static/timeline-zoom.js"></script>
+<script src="/static/video-guard.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const NAMES = ['A', 'B', 'C'], CVARS = ['--pA', '--pB', '--pC'], DASH = [[], [7, 4], [2, 3]];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+const fmt = t => { t = Math.max(0, t); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = Math.floor(t%60);
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(s).padStart(2,'0'); };
+const fmtDur = s => { s = Math.max(0, Math.round(s)); if (s < 60) return s + '秒';
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60), r = s % 60; return h ? `${h}時間${m}分` : `${m}分${r}秒`; };
+const api = async (url, opt) => { const r = await fetch(url, opt); const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(j?.error || r.statusText); return j; };
+const post = (url, body) => api(url, { method: 'POST', headers: {'Content-Type': 'application/json', 'X-TP': '1'}, body: JSON.stringify(body || {}) });
+// 短い知らせ。下の薄い線が、消えるまでの残り時間(右から左へ縮む。0.9.199、ユーザー指定)
+let toastT; const toast = (m, ms = 3500) => { const t = $('#toast');
+  t.textContent = m; const bar = document.createElement('i'); bar.className = 'tbar'; bar.style.animationDuration = ms + 'ms'; t.appendChild(bar);
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); };
+const store = { get(k, d) { try { const v = localStorage.getItem('tp_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('tp_' + k, JSON.stringify(v)); } catch {} } };
+
+// ================================================================ 設定項目
+const ANALYZE = ['model', 'interval', 'imgsz'];
+const IMGSZ = [480, 640, 800];   // YOLO は 32 の倍数のみ
+const TRIM = {
+  conf:   { label: '信頼度しきい値(人)', min: .2, max: .9, step: .05, fmt: v => (+v).toFixed(2), cat: 'p' },
+  conf_a: { label: '信頼度しきい値(動物)', min: .2, max: .9, step: .05, fmt: v => (+v).toFixed(2), cat: 'a' },
+  conf_v: { label: '信頼度しきい値(乗り物)', min: .2, max: .9, step: .05, fmt: v => (+v).toFixed(2), cat: 'v' },
+  minbox: { label: '最小の人物サイズ', min: 0, max: .05, step: .001, fmt: v => (v*100).toFixed(1) + '%' },
+  padb:   { label: '検出前に残す', min: 0, max: 10, step: .5, fmt: v => v + ' 秒' },
+  pada:   { label: '検出後に残す', min: 0, max: 10, step: .5, fmt: v => v + ' 秒' },
+  gap:    { label: '空白をつなげる間隔', min: 0, max: 30, step: 1, fmt: v => v + ' 秒' },
+  minseg: { label: '短い区間を捨てる', min: 0, max: 20, step: .5, fmt: v => v + ' 秒' },
+  mthr:   { label: '動きとみなす画面の変化', min: .002, max: .1, step: .002, fmt: v => (v * 100).toFixed(1) + '% 以上' },
+};
+// 検出対象と動き検出(再解析なしで反映)
+const CAT_NAME = { p: '人', a: '動物', v: '乗り物' };
+const CONF_OF = { p: 'conf', a: 'conf_a', v: 'conf_v' };   // 検出対象ごとのしきい値(チェックの横のスライダー。0.9.127)
+const MOTION_NAME = { off: 'オフ(検出対象のみ)', or: '検出対象 または 動き', only: '動きのみ' };
+const { CLASS_CAT, boxCat } = TPSeg;   // 種類の判定(static/segments.js)
+const SET_KEYS = () => [...ANALYZE, 'targets', 'still_v', 'motion', ...Object.keys(TRIM)];
+const LABEL = { model: 'モデル', interval: '解析間隔', imgsz: '解析解像度', targets: '検出対象', motion: '動き検出',
+  still_v: '止まっている乗り物を無視',
+  ...Object.fromEntries(Object.entries(TRIM).map(([k, v]) => [k, v.label])) };
+// モデルのわかりやすい名前(内部名は yolo26s などのまま)
+const MODELS = {
+  // 使えるのは YOLO26 だけ(0.9.89、ユーザー判断)。YOLO11 は以前の解析結果の表示名だけ(old: 選択肢に出さない)
+  'yolo26n.pt': { name: '高速', desc: '速いが、小さい・暗い人を見逃しやすい(YOLO26。しきい値 0.35〜0.50 の弱い反応が多めなので、しきい値を高めに)' },
+  'yolo26s.pt': { name: '標準', desc: '速さと精度のバランス型(YOLO26)' },
+  'yolo26m.pt': { name: '高精度', desc: '遅いが、見逃しが少ない(YOLO26)' },
+  'yolo11n.pt': { name: '高速(YOLO11)', desc: '以前の YOLO11 の高速(今は使えません)', old: true },
+  'yolo11s.pt': { name: '標準(YOLO11)', desc: '以前の YOLO11 の標準(今は使えません。0.9.76 までの本番設定)', old: true },
+  'yolo11m.pt': { name: '高精度(YOLO11)', desc: '以前の YOLO11 の高精度(今は使えません)', old: true },
+};
+const modelName = m => MODELS[m]?.name || String(m).replace('.pt', '');
+// 使えるモデルにそろえる(以前の YOLO11 は同じ大きさの YOLO26 に。サーバーの clean_model と同じ。0.9.89)
+const useModel = m => { m = String(m || ''); if (m.startsWith('yolo11')) m = 'yolo26' + m.slice(6); return MODELS[m] && !MODELS[m].old ? m : 'yolo26s.pt'; };
+const showVal = (k, v) => k === 'model' ? modelName(v) : k === 'interval' ? v + ' 秒' : k === 'imgsz' ? v
+  : k === 'targets' ? ([...String(v)].map(c => CAT_NAME[c]).join('・') || 'なし') : k === 'motion' ? MOTION_NAME[v]
+  : k === 'still_v' ? (v ? 'する' : 'しない') : TRIM[k].fmt(v);
+const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+
+const state = { path: null, files: [], prod: null, pats: [], dets: {}, status: [], segs: [[], [], []], preview: -1 };
+// 解析の方法(人物検出の装置・読み込み方・GPU 解読・分割)。パターンごとに選べる。初期値は本番の方法
+const METHOD_OPTS = {
+  accel: { label: '人物検出', opts: [['cpu', 'CPU'], ['gpu', 'GPU']] },
+  keyframe: { label: '読み込み', opts: [[false, '全フレーム'], [true, 'キーフレーム']] },
+  hwdec: { label: '読み込みに GPU', opts: [['off', '使わない'], ['half', '半分'], ['all', 'すべて']] },
+  chunk_min: { label: '分けて解析', opts: [[0, 'しない'], [3, '3 分ごと'], [5, '5 分ごと'], [10, '10 分ごと'], [20, '20 分ごと']] },
+};
+// 読み込みに GPU は off / half / all(以前の true / false も読み替える)
+const hwMode = v => v === true ? 'half' : (v === false || v == null) ? 'off' : v;
+const methodOf = p => { const m = p.method || state.method0 || { accel: 'cpu', keyframe: false, hwdec: 'off', chunk_min: 0 };
+  return { ...m, hwdec: state.hwdecOk === false ? 'off' : hwMode(m.hwdec) }; };   // 読み込みに GPU が使えない PC(Mac など)はいつも使わない
+const aOf = p => ({ ...pick(p, ANALYZE), method: methodOf(p) });   // 比較 API に渡す解析の設定と方法
+const akey = p => { const m = methodOf(p);
+  return `${p.model}|${p.imgsz}|${(+p.interval).toFixed(2)}|${m.accel}|${+!!m.keyframe}|${m.hwdec}|${m.chunk_min}`; };
+const pcolor = i => css(CVARS[i]);
+
+// ================================================================ 区間計算(trim_people.py と同じ)
+// 判定は static/segments.js(本番画面と共通)。検出する範囲(roi)は本番の設定を全パターンで使う
+const prodRoi = () => state.prod?.roi || [];
+// 範囲に入るかの判断(中心 / 足元)と無視する範囲(0.9.84)も本番の設定
+const prodPt = p => ({ ...p, roi_pt: state.prod?.roi_pt || 'center', roi_ex: state.prod?.roi_ex || [] });
+const boxOk = (b, p) => TPSeg.boxOk(b, prodPt(p), prodRoi());
+const hits = (det, p) => TPSeg.hits(det, prodPt(p), prodRoi());
+const buildSegments = (det, p) => TPSeg.build(det, prodPt(p), prodRoi());
+// 区間の集合演算(他のパターンにない部分の長さ)
+function union(lists) {
+  const all = lists.flat().map(x => [x.s, x.e]).sort((a, b) => a[0] - b[0]), out = [];
+  for (const [s, e] of all) { const l = out[out.length - 1]; if (l && s <= l[1]) l[1] = Math.max(l[1], e); else out.push([s, e]); }
+  return out;
+}
+function onlyLen(mine, others) {
+  const o = union(others); let total = 0;
+  for (const g of mine) {
+    let cur = g.s;
+    for (const [s, e] of o) { if (e <= cur || s >= g.e) continue; if (s > cur) total += s - cur; cur = Math.max(cur, e); if (cur >= g.e) break; }
+    if (cur < g.e) total += g.e - cur;
+  }
+  return total;
+}
+
+// ================================================================ パターンカード
+function defaultPatterns(prod) {
+  return [
+    { on: true, ...prod },
+    { on: true, ...prod, conf: Math.max(0.2, +(prod.conf - 0.1).toFixed(2)) },
+    { on: false, ...prod, imgsz: 960 },
+  ];
+}
+function savePats() { store.set('cmp_patterns', state.pats); }
+function renderPatterns() {
+  const box = $('#pats'); box.innerHTML = '';
+  state.pats.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'pat' + (p.on ? '' : ' off'); d.style.setProperty('--pc', `var(${CVARS[i]})`);
+    const sl = k => { const f = TRIM[k];
+      const off = k === 'mthr' && p.motion === 'off';   // 動き検出がオフなら動きの量は薄く・動かせない(0.9.129。本番と同じ)
+      return `<div class="f${off ? ' dis' : ''}" data-k="${k}"><label><span title="${f.label}">${f.label}</span><output>${f.fmt(p[k])}</output></label>
+        <input type="range" data-k="${k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${p[k]}" ${off ? 'disabled' : ''}></div>`; };
+    d.innerHTML = `<div class="hd"><b>${NAMES[i]}</b>
+        <label><input type="checkbox" class="on" ${p.on ? 'checked' : ''}> 使う</label><span class="sp"></span>
+        <select class="loadSel" title="選んだ設定の値をこのパターンに読み込む"><option value="">設定を読込</option>
+          <option value="__prod">本番の設定(今の値)</option>
+          ${Object.keys(state.presets).sort((a, b) => a.localeCompare(b, 'ja')).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></div>
+      <div class="zone re"><div class="zone-tag">🔄 変更すると再解析が必要</div>
+      <div class="row2">
+        <div class="f" data-k="model"><label><span>モデル</span></label><select data-k="model">
+          ${Object.keys(MODELS).filter(m => !MODELS[m].old).map(m => `<option value="${m}" title="${MODELS[m].desc}(${m.replace('.pt','')})" ${m === p.model ? 'selected' : ''}>${MODELS[m].name}</option>`).join('')}</select></div>
+        <div class="f" data-k="imgsz"><label><span>解析解像度</span></label><select data-k="imgsz">
+          ${IMGSZ.concat(IMGSZ.includes(+p.imgsz) ? [] : [+p.imgsz]).map(v => `<option value="${v}" ${v == p.imgsz ? 'selected' : ''}>${v}${IMGSZ.includes(v) ? '' : '(以前の設定)'}</option>`).join('')}</select></div>
+      </div>
+      <div class="f" data-k="interval"><label><span>解析間隔</span><output>${p.interval} 秒</output></label>
+        <input type="range" data-k="interval" min="0.2" max="2" step="0.1" value="${p.interval}"></div>
+      <div class="meth">${Object.entries(METHOD_OPTS).map(([k, o]) => `<div class="f" data-m="${k}"><label><span>${o.label}</span></label>
+        <select data-m="${k}">${o.opts.map(([v, n]) => `<option value="${v}" ${String(methodOf(p)[k]) === String(v) ? 'selected' : ''}
+          ${(k === 'accel' && v === 'gpu' && !state.gpuOk) || (k === 'hwdec' && v !== 'off' && state.hwdecOk === false) ? 'disabled' : ''}>${n}</option>`).join('')}</select>${
+          k === 'hwdec' && state.hwdecOk === false ? `<div class="hint" title="${esc(state.hwdecReason || '')}">この PC では使えません</div>` : ''}</div>`).join('')}</div>
+      </div>
+      <div class="zone inst"><div class="zone-tag">⚡ すぐ反映(再解析不要)</div>
+      <div class="f tgf" data-k="targets"><label><span>検出対象と信頼度しきい値</span></label><div class="tg">
+        ${Object.entries(CAT_NAME).map(([c, n]) => { const k = CONF_OF[c], f = TRIM[k], on = p.targets.includes(c);
+          return `<div class="f tgrow${on ? '' : ' dis'}" data-k="${k}" title="${f.label}"><label class="tgl"><input type="checkbox" class="tgt" data-t="${c}" ${on ? 'checked' : ''}>${n}</label>
+          <input type="range" data-k="${k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${p[k]}" ${on ? '' : 'disabled'}><output>${f.fmt(p[k])}</output></div>`; }).join('')}</div>
+        <div class="f stillf${p.targets.includes('v') ? '' : ' dis'}" data-k="still_v"><label class="tgl" title="30 秒以内に同じ位置・同じ大きさで見つかった乗り物は数えない(0.9.188)"><input type="checkbox" class="stillv" ${p.still_v ? 'checked' : ''} ${p.targets.includes('v') ? '' : 'disabled'}> 止まっている乗り物を無視</label></div></div>
+      <div class="f" data-k="motion"><label><span>動き検出</span></label><select data-k="motion" style="width:100%">
+        ${Object.entries(MOTION_NAME).map(([v, n]) => `<option value="${v}" ${v === p.motion ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${sl('mthr')}
+      ${Object.keys(TRIM).filter(k => !TRIM[k].cat && k !== 'mthr').map(sl).join('')}</div>
+      <div class="st" id="st${i}"></div>
+      <div class="acts"><button class="sm redo" title="この解析設定で解析し直す">再解析</button>
+        <button class="sm adopt" ${p.on ? '' : 'disabled'}>この設定を本番に反映</button></div>
+      <div class="acts acts2"><button class="sm saveas" title="このパターンの値に名前を付けて保存します(本番の画面の「設定」から選べるようになります。本番の設定は変わりません)">名前を付けて保存</button></div>`;
+    d.querySelector('.on').onchange = e => { p.on = e.target.checked; savePats(); renderPatterns(); refreshStatus(); afterChange(); };
+    d.querySelector('.loadSel').onchange = e => {
+      const v = e.target.value; if (!v) return;
+      const src = v === '__prod' ? state.prod : state.presets[v];
+      if (!src) { e.target.value = ''; return; }
+      Object.assign(p, pick({ conf_a: src.conf, conf_v: src.conf, ...src }, SET_KEYS()));
+      if (v === '__prod' && state.method0) p.method = { ...state.method0 };
+      savePats(); renderPatterns(); refreshStatus(); afterChange();
+      toast(`パターン ${NAMES[i]} に${v === '__prod' ? '本番の設定' : `設定「${v}」`}を読み込みました`);
+    };
+    d.querySelectorAll('.tgt').forEach(el => el.onchange = () => {
+      p.targets = [...d.querySelectorAll('.tgt')].filter(x => x.checked).map(x => x.dataset.t).join('');
+      for (const [c, k] of Object.entries(CONF_OF)) { const on = p.targets.includes(c), row = d.querySelector(`.tgrow[data-k="${k}"]`);
+        row.classList.toggle('dis', !on); row.querySelector('input[type=range]').disabled = !on; }
+      { const on = p.targets.includes('v'), row = d.querySelector('.stillf'); row.classList.toggle('dis', !on); row.querySelector('input').disabled = !on; }
+      markDiffs(d, p); savePats(); renderStatus(); afterChange(); });
+    d.querySelector('.stillv').onchange = e => { p.still_v = e.target.checked; markDiffs(d, p); savePats(); renderStatus(); afterChange(); };
+    d.querySelector('.adopt').onclick = () => openAdopt(i);
+    d.querySelector('.saveas').onclick = () => savePatternAs(i);
+    d.querySelector('.redo').onclick = () => redo(i);
+    d.querySelectorAll('input[type=range]').forEach(el => el.addEventListener('input', () => {
+      const k = el.dataset.k; p[k] = +el.value;
+      el.closest('.f').querySelector('output').textContent = k === 'interval' ? p[k] + ' 秒' : TRIM[k].fmt(p[k]);
+      markDiffs(d, p); savePats();
+      if (k === 'interval') refreshStatus(); else afterChange();
+    }));
+    d.querySelectorAll('select[data-m]').forEach(el => el.onchange = () => {
+      const k = el.dataset.m, v = el.value;
+      p.method = { ...methodOf(p), [k]: k === 'chunk_min' ? +v : (k === 'accel' || k === 'hwdec') ? v : v === 'true' };
+      markDiffs(d, p); savePats(); refreshStatus(); });
+    d.querySelectorAll('select[data-k]').forEach(el => el.onchange = () => {
+      const k = el.dataset.k;
+      p[k] = k === 'imgsz' ? +el.value : el.value; markDiffs(d, p); savePats();
+      if (k === 'motion') { const off = p.motion === 'off', row = d.querySelector('.f[data-k="mthr"]');
+        row.classList.toggle('dis', off); row.querySelector('input').disabled = off; }
+      if (ANALYZE.includes(k)) refreshStatus(); else { renderStatus(); afterChange(); } });
+    markDiffs(d, p);
+    box.appendChild(d);
+  });
+  renderPlayerControls();
+}
+function markDiffs(card, p) {
+  card.querySelectorAll('.f[data-k]').forEach(f => { const k = f.dataset.k;
+    f.classList.toggle('diff', state.prod && String(state.prod[k]) !== String(p[k]) && +state.prod[k] !== +p[k]); });
+  card.querySelectorAll('.f[data-m]').forEach(f => { const k = f.dataset.m;
+    f.classList.toggle('diff', !!state.method0 && String(state.method0[k]) !== String(methodOf(p)[k])); });
+}
+function renderStatus() {
+  state.pats.forEach((p, i) => {
+    const el = $('#st' + i); if (!el) return;
+    const st = state.status[i], det = state.dets[akey(p)];
+    el.className = 'st';
+    const redoBtn = el.parentElement.querySelector('.redo');
+    if (redoBtn) redoBtn.hidden = !p.on || !st?.source;
+    if (!p.on) { el.textContent = '使わない'; return; }
+    const j = st?.job, active = j && ['queued', 'loading', 'running'].includes(j.state);
+    const same = state.pats.findIndex((q, k) => k < i && q.on && akey(q) === akey(p));
+    if (active) {
+      el.classList.add('run');
+      el.innerHTML = (j.state === 'queued' ? (state.cmpWorkers === 1 && j.kind === 'compare' ? '解析待ち(計測モード: 他の処理が終わってから 1 本ずつ)' : '解析待ち(処理キュー)') : j.state === 'loading' ? 'モデル読み込み中…' : j.prep ? j.prep : `解析中 ${Math.round(j.progress * 100)}%`)
+        + (j.eta != null ? ` ・ ${j.state === 'running' ? '残り' : '所要 約'} ${fmtDur(j.eta)}` : '') + `<div class="bar"><i style="width:${j.progress * 100}%"></i></div>`;
+    } else if (st?.source) {
+      el.classList.add('ok');
+      el.textContent = (st.source === 'production' ? '本番の解析結果を使用' : '比較用の解析結果あり')
+        + (det?.elapsed ? `(解析 ${fmtDur(det.elapsed)})` : '') + (same >= 0 ? ` ・ ${NAMES[same]} と共有` : '');
+      if (det && (det.version || 1) < 2 && (/[av]/.test(p.targets) || p.motion !== 'off'))
+        el.textContent += ' ⚠ 以前の方式の解析のため動物・乗り物・動きの情報なし →「再解析」で使えます';
+    } else if (j?.state === 'error') { el.textContent = 'エラー: ' + j.error; el.style.color = 'var(--warn)'; }
+    else el.textContent = '未解析 ・「比較解析を実行」で解析します' + (same >= 0 ? `(${NAMES[same]} と共有)` : '');
+  });
+  const need = state.pats.filter((p, i) => p.on && !state.status[i]?.source && !(state.status[i]?.job && ['queued','loading','running'].includes(state.status[i].job.state)));
+  $('#runBtn').disabled = !need.length;
+  $('#runMsg').textContent = need.length ? `${new Set(need.map(akey)).size} 件の解析が必要です`
+    : '必要な解析はすべて済んでいます(区間の調整項目は再解析なしで反映済み。やり直す場合は各パターンの「再解析」)';
+}
+
+// ================================================================ 解析状況・結果の取得
+let pollT;
+async function refreshStatus() {
+  clearTimeout(pollT);
+  if (!state.path) return;
+  const path = state.path;
+  try {
+    const st = await post('/api/compare/status', { path, patterns: state.pats.map(p => ({ analyze: aOf(p) })) });
+    if (path !== state.path) return;
+    // キュー情報(残り時間)を補う
+    const qr = await api('/api/queue'), q = qr.jobs;
+    if (qr.compare_workers && state.cmpWorkers !== qr.compare_workers) { state.cmpWorkers = qr.compare_workers; renderCw(); }
+    st.forEach(s => { if (s.job) { const qj = q.find(x => x.key === s.job.key); if (qj) s.job = qj; } });
+    state.status = st;
+    for (const [i, p] of state.pats.entries()) {
+      const k = akey(p);
+      const cur = state.dets[k];
+      if (p.on && st[i].source && (!cur || cur.source !== st[i].source || cur._mtime !== st[i].mtime)) {
+        state.dets[k] = await post('/api/compare/result', { path, analyze: aOf(p) });
+        state.dets[k]._mtime = st[i].mtime;
+      }
+    }
+    renderStatus(); afterChange();
+    const active = st.some(s => s.job && ['queued', 'loading', 'running'].includes(s.job.state));
+    pollT = setTimeout(refreshStatus, active ? 1000 : 5000);
+  } catch (e) { pollT = setTimeout(refreshStatus, 3000); }
+}
+async function redo(i) {
+  const p = state.pats[i], src = state.status[i]?.source;
+  const msg = src === 'production'
+    ? `パターン ${NAMES[i]} は本番の解析結果を使っています。\nこの動画の本番の解析をやり直しますか？(結果は本番に入ります)`
+    : `パターン ${NAMES[i]} の設定(${modelName(p.model)} / ${p.imgsz} / ${p.interval}秒)で解析し直しますか？`;
+  if (!confirm(msg)) return;
+  try {
+    const r = await post('/api/compare/run', { path: state.path, force: true, patterns: [{ analyze: aOf(p) }] });
+    toast(r.added ? `パターン ${NAMES[i]} の再解析を処理キューに追加しました` : 'すでに処理中です');
+    refreshStatus();
+  } catch (e) { toast('エラー: ' + e.message); }
+}
+function renderCw() {
+  const sel = $('#cmpWorkers'); if (document.activeElement !== sel) sel.value = String(state.cmpWorkers || 1);
+  $('#cwHint').textContent = (state.cmpWorkers || 1) === 1
+    ? '計測モード: 比較解析は 1 本ずつ、本番の処理とも重ならないように実行します。「解析にかかった時間」を正確に比べられます。'
+    : `比較解析を同時に ${state.cmpWorkers} 本まで実行します。速く終わりますが、互いに処理を分け合うため「解析にかかった時間」は参考値になります(※印)。`;
+}
+$('#cmpWorkers').onchange = async e => {
+  try { const r = await post('/api/workers', { compare_workers: +e.target.value });
+    state.cmpWorkers = r.compare_workers; renderCw(); toast(`比較解析の同時実行数: ${r.compare_workers}`); }
+  catch (err) { toast('エラー: ' + err.message); }
+};
+$('#runBtn').onclick = async () => {
+  try {
+    const r = await post('/api/compare/run', { path: state.path, patterns: state.pats.filter(p => p.on).map(p => ({ analyze: aOf(p) })) });
+    toast(r.added ? `${r.added} 件の比較解析を処理キューに追加しました` : '追加する解析はありません');
+    refreshStatus();
+  } catch (e) { toast('エラー: ' + e.message); }
+};
+
+// ================================================================ 区間の再計算と描画
+function afterChange() {
+  state.pats.forEach((p, i) => { const det = state.dets[akey(p)];
+    state.segs[i] = p.on && det && state.status[i]?.source ? buildSegments(det, p) : []; });
+  tlDirty = true; renderStats(); renderSegLists();
+}
+const enabledIdx = () => state.pats.map((p, i) => i).filter(i => state.pats[i].on);
+const detOf = i => state.status[i]?.source ? state.dets[akey(state.pats[i])] : null;
+
+function renderStats() {
+  const idx = enabledIdx(), t = $('#stats');
+  const row = (label, f, best) => {
+    const vals = idx.map(i => f(i));
+    const nums = vals.map(v => v?.n).filter(n => n != null);
+    const bestVal = best && nums.length > 1 ? (best === 'min' ? Math.min(...nums) : Math.max(...nums)) : null;
+    return `<tr><td>${label}</td>${vals.map(v => `<td class="${v?.n != null && v.n === bestVal ? 'best' : ''}">${v?.t ?? '–'}</td>`).join('')}</tr>`;
+  };
+  const kept = i => state.segs[i].reduce((a, g) => a + g.e - g.s, 0);
+  t.innerHTML = `<thead><tr><th></th>${idx.map(i => `<th style="color:var(${CVARS[i]})">パターン ${NAMES[i]}</th>`).join('')}</tr></thead><tbody>
+    ${row('解析の設定', i => ({ t: `モデル:${modelName(state.pats[i].model)} / 解像度 ${state.pats[i].imgsz} / 間隔 ${state.pats[i].interval}秒` }))}
+    ${row('解析にかかった時間', i => { const d = detOf(i); return d?.elapsed ? { t: fmtDur(d.elapsed) + (d.overlapped ? ' ※' : ''), n: d.elapsed } : null; }, 'min')}
+    ${row('検出したコマ', i => { const d = detOf(i); if (!d) return null; const hs = hits(d, state.pats[i]), m = hs.filter(x => x.kind === 'motion').length;
+      return { t: hs.length + ' コマ' + (state.pats[i].motion !== 'off' ? `(うち動きのみ ${m})` : '') }; })}
+    ${row('残す区間', i => detOf(i) ? { t: state.segs[i].length + ' 区間' } : null)}
+    ${row('削減後の長さ', i => { const d = detOf(i); return d ? { t: fmt(kept(i)) + ` / ${fmt(d.duration)}` } : null; })}
+    ${row('削減率', i => { const d = detOf(i); return d ? { t: Math.round((1 - kept(i) / d.duration) * 100) + '%', n: 1 - kept(i) / d.duration } : null; }, 'max')}
+    ${idx.length > 1 ? row('このパターンだけが残す時間', i => detOf(i) ? { t: fmtDur(onlyLen(state.segs[i], idx.filter(k => k !== i && detOf(k)).map(k => state.segs[k]))) } : null) : ''}
+  </tbody>${idx.some(i => detOf(i)?.overlapped) ? `<tfoot><tr><td colspan="${idx.length + 1}" style="text-align:left;font-size:calc(12px * var(--fs, 1))">※ 他の処理と並行して解析したため、解析時間は参考値です(正確に比べるには計測モードで「再解析」)</td></tr></tfoot>` : ''}`;
+}
+function renderSegLists() {
+  const box = $('#seglists'); box.innerHTML = '';
+  for (const i of enabledIdx()) {
+    const d = document.createElement('div'); d.className = 'seglist'; d.style.setProperty('--pc', `var(${CVARS[i]})`);
+    const others = enabledIdx().filter(k => k !== i && detOf(k)).map(k => state.segs[k]);
+    if (!detOf(i)) d.innerHTML = `<div class="hint">${NAMES[i]}: 未解析</div>`;
+    else if (!state.segs[i].length) d.innerHTML = `<div class="hint">${NAMES[i]}: 人物は検出されませんでした</div>`;
+    state.segs[i].forEach((g, n) => {
+      const it = document.createElement('div'); it.className = 'it'; it.dataset.p = i; it.dataset.s = g.s;
+      const only = others.length ? onlyLen([g], others) : 0;
+      it.innerHTML = `<img loading="lazy" alt=""><div><div class="t"><b>${NAMES[i]}${n + 1}</b> ${fmt(g.s)}–${fmt(g.e)}(${Math.round(g.e - g.s)}秒)</div>
+        ${only > 0.5 ? `<div class="u">${NAMES[i]} だけ ${fmtDur(only)}</div>` : ''}</div>`;
+      it.querySelector('img').src = `/api/thumb/${encPath(state.path)}?t=${g.bestT}&conf=9&w=200`;
+      it.onclick = () => { vid.currentTime = g.s; view.reveal(g.s); vid.play(); };
+      d.appendChild(it);
+    });
+    box.appendChild(d);
+  }
+}
+
+// ================================================================ プレイヤー
+const vid = $('#vid'), ov = $('#ov');
+function renderPlayerControls() {
+  const bt = $('#boxToggles'), pv = $('#pvRadios'); bt.innerHTML = ''; pv.innerHTML = '';
+  const shown = store.get('cmp_boxes', [true, true, true]);
+  for (const i of enabledIdx()) {
+    bt.insertAdjacentHTML('beforeend', `<label><input type="checkbox" data-b="${i}" ${shown[i] ? 'checked' : ''}><span class="sw" style="background:var(${CVARS[i]})"></span>${NAMES[i]}</label>`);
+    pv.insertAdjacentHTML('beforeend', `<label><input type="radio" name="pv" value="${i}" ${state.preview === i ? 'checked' : ''}><span class="sw" style="background:var(${CVARS[i]})"></span>${NAMES[i]} の削減後</label>`);
+  }
+  bt.querySelectorAll('input').forEach(el => el.onchange = () => { const s = store.get('cmp_boxes', [true, true, true]); s[+el.dataset.b] = el.checked; store.set('cmp_boxes', s); });
+  document.querySelectorAll('input[name=pv]').forEach(el => el.onchange = () => {
+    state.preview = +el.value;
+    if (state.preview >= 0) { const segs = state.segs[state.preview]; const t = vid.currentTime;
+      if (segs.length && !segs.some(g => t >= g.s && t < g.e)) vid.currentTime = (segs.find(g => g.s > t) || segs[0]).s; vid.play(); }
+  });
+  if (state.preview >= 0 && !state.pats[state.preview].on) state.preview = -1;
+  if (state.preview < 0) document.querySelector('input[name=pv][value="-1"]').checked = true;
+  // タイムラインの行
+  const tls = $('#tls'); tls.querySelectorAll('.tlrow').forEach(r => r.remove());
+  state.pats.forEach((p, i) => {
+    const r = document.createElement('div'); r.className = 'tlrow' + (p.on ? '' : ' off');
+    r.innerHTML = `<b style="color:var(${CVARS[i]})">${NAMES[i]}</b><canvas data-i="${i}"></canvas>`;
+    tls.insertBefore(r, $('#hover'));
+    const c = r.querySelector('canvas');
+    view.attach(c, t => { vid.currentTime = t; });
+    c.addEventListener('mousemove', e => showHover(e, c));
+    c.addEventListener('mouseleave', () => { $('#hover').style.display = 'none'; });
+  });
+  tlDirty = true;
+}
+function nearest(det, t) {
+  const a = det?.samples; if (!a?.length) return null;
+  let lo = 0, hi = a.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].t < t) lo = m + 1; else hi = m; }
+  let b = a[lo]; if (lo > 0 && Math.abs(a[lo-1].t - t) < Math.abs(b.t - t)) b = a[lo-1];
+  return Math.abs(b.t - t) <= det.interval * 0.75 ? b : null;
+}
+function drawOverlay() {
+  const dpr = devicePixelRatio || 1, W = vid.clientWidth, H = vid.clientHeight;
+  if (!W || !H) return;
+  if (ov.width !== W * dpr || ov.height !== H * dpr) { ov.width = W * dpr; ov.height = H * dpr; ov.style.width = W + 'px'; ov.style.height = H + 'px'; }
+  const c = ov.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  if (!vid.videoWidth) return;
+  const sc = Math.min(W / vid.videoWidth, H / vid.videoHeight), dw = vid.videoWidth * sc, dh = vid.videoHeight * sc;
+  const ox = (W - dw) / 2, oy = (H - dh) / 2, shown = store.get('cmp_boxes', [true, true, true]);
+  c.font = '600 12px sans-serif';
+  enabledIdx().forEach((i, n) => {
+    if (!shown[i]) return;
+    const p = state.pats[i], s = nearest(detOf(i), vid.currentTime); if (!s) return;
+    c.strokeStyle = c.fillStyle = pcolor(i); c.lineWidth = 2; c.setLineDash(DASH[i]);
+    const inset = n * 3;   // 重なった枠を見分けやすく少しずらす
+    if (p.motion === 'only') return;
+    // 止まっている乗り物(0.9.188)は数えないので描かない
+    const d = detOf(i), still = p.still_v && p.targets.includes('v') ? TPSeg.stillSet(d) : null, si = still ? d.samples.indexOf(s) : -1;
+    for (const [k, b] of s.boxes.entries()) {
+      const [x1, y1, x2, y2, cf] = b;
+      if (!boxOk(b, p) || still?.has(si + ':' + k)) continue;
+      c.strokeRect(ox + x1 * dw + inset, oy + y1 * dh + inset, (x2 - x1) * dw - inset * 2, (y2 - y1) * dh - inset * 2);
+      const top = oy + y1 * dh, above = top - 4 - n * 13;   // 上に余白がなければ枠の内側に並べる
+      c.fillText(`${NAMES[i]} ${CAT_NAME[boxCat(b)]} ${cf.toFixed(2)}`, ox + x1 * dw + 2 + inset, above >= 12 ? above : top + 14 + n * 13 + inset);
+    }
+  });
+}
+function previewStep() {
+  if (state.preview < 0 || vid.paused) return;
+  const segs = state.segs[state.preview], t = vid.currentTime;
+  if (!segs.length || segs.some(g => t >= g.s && t < g.e)) return;
+  const next = segs.find(g => g.s > t);
+  if (next) vid.currentTime = next.s; else vid.pause();
+}
+vid.addEventListener('timeupdate', previewStep);
+// 録画の壊れた箇所で再生が止まったら、少し先へ飛ばして続ける(static/video-guard.js)
+function onGuardSkip(from, to) {   // 関数宣言(先に呼ばれても使えるように)
+  toast(to == null ? `壊れた箇所(${fmtGuardTime(from)} 付近)から先は再生できません`
+    : `録画の壊れた箇所(${fmtGuardTime(from)} 付近)を飛ばして再生しました`);
+}
+guardVideo(vid, { onSkip: onGuardSkip });
+// 再生速度(このブラウザだけの設定。本番画面と共通)。動画を切り替えても、壊れた箇所で読み込み直しても同じ速さで再生する
+const RATES = [0.25, 0.5, 1, 1.5, 2, 4, 8, 16];   // 0.25 は 0.9.79 から(ユーザー指定)
+let curRate = 1;
+function setRate(r) {
+  r = RATES.includes(+r) ? +r : 1;
+  curRate = r;
+  vid.playbackRate = vid.defaultPlaybackRate = r;
+  document.querySelectorAll('#rateSel button').forEach(b => {
+    const on = +b.dataset.rate === r; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    b.title = `${b.dataset.rate} 倍で再生`;
+  });
+  store.set('rate', r);
+}
+document.querySelectorAll('#rateSel button').forEach(b => { b.onclick = () => setRate(b.dataset.rate); });
+vid.addEventListener('loadedmetadata', () => { if (vid.playbackRate !== curRate) vid.playbackRate = curRate; });
+setRate(store.get('rate', 1));
+// 再生・一時停止・先頭・前後に移る・コマ送り・音声(0.9.78。本番画面と同じ働き)
+function togglePlay() {
+  if (!vid.currentSrc) return;
+  if (vid.paused || vid.ended) vid.play().catch(() => {}); else vid.pause();
+}
+function showPlayState() { $('#playBtn').textContent = vid.paused || vid.ended ? '▶ 再生' : '⏸ 一時停止'; }
+['play', 'pause', 'ended', 'emptied', 'loadedmetadata'].forEach(ev => vid.addEventListener(ev, showPlayState));
+$('#playBtn').onclick = togglePlay;
+// 動画の高さ(0.9.79): 下のつまみを上下にドラッグ。元の大きさ(幅いっぱい・画面の高さの 58% まで)より大きくはしない。
+// 小さくすると映像は縦横の比のまま縮み、空いた所は黒(.player の地)。このブラウザが覚える(tp_cmp_vh)
+const VH_MIN = 120;
+function vhMax() {
+  const w = $('.player').clientWidth, ar = vid.videoWidth ? vid.videoHeight / vid.videoWidth : 9 / 16;
+  return Math.min(w * ar, innerHeight * 0.58);
+}
+function setVh(h, save = true) {
+  const pl = $('.player'), mx = vhMax();
+  if (h == null || h >= mx - 1) { pl.classList.remove('sized'); pl.style.removeProperty('--vh'); h = null; }
+  else { h = Math.max(VH_MIN, Math.round(h)); pl.classList.add('sized'); pl.style.setProperty('--vh', h + 'px'); }
+  if (save) store.set('cmp_vh', h);
+}
+{
+  const bar = $('#vresize');
+  let y0 = 0, h0 = 0;
+  bar.addEventListener('pointerdown', e => { y0 = e.clientY; h0 = vid.clientHeight; bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault(); });
+  bar.addEventListener('pointermove', e => { if (bar.classList.contains('drag')) setVh(h0 + e.clientY - y0, false); });
+  const end = () => { if (!bar.classList.contains('drag')) return; bar.classList.remove('drag'); store.set('cmp_vh', $('.player').classList.contains('sized') ? vid.clientHeight : null); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  bar.addEventListener('dblclick', () => setVh(null));
+  const restore = () => { const h = store.get('cmp_vh', null); if (h) setVh(h, false); };
+  vid.addEventListener('loadedmetadata', restore); addEventListener('resize', restore); restore();
+}
+function seekTo(t) {
+  if (!vid.currentSrc) return;
+  const d = isFinite(vid.duration) ? vid.duration : Infinity;
+  vid.currentTime = Math.max(0, Math.min(t, d - 0.1));
+  view.reveal(vid.currentTime);
+}
+$('#headBtn').onclick = () => { const segs = state.preview >= 0 ? state.segs[state.preview] || [] : []; seekTo(segs[0] ? segs[0].s : 0); };
+document.querySelectorAll('.transport .skip').forEach(b => { b.onclick = () => seekTo(vid.currentTime + +b.dataset.skip); });
+// コマ送り・コマ戻し: 今表示しているコマ(requestVideoFrameCallback の mediaTime)から 1 / コマの速さ だけ動かす
+let frameT = null;
+if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+  const onFrame = (_, m) => { frameT = m.mediaTime; vid.requestVideoFrameCallback(onFrame); };
+  vid.requestVideoFrameCallback(onFrame);
+}
+vid.addEventListener('emptied', () => { frameT = null; });
+let stepping = false;
+async function frameStep(dir) {
+  if (!vid.currentSrc || stepping) return;
+  stepping = true;
+  try {
+    if (!vid.paused) vid.pause();
+    const fps = Object.values(state.dets)[0]?.fps || 20, dt = 1 / fps;
+    const base = frameT != null && Math.abs(frameT - vid.currentTime) < dt * 1.5 ? frameT : vid.currentTime;
+    const d = isFinite(vid.duration) ? vid.duration : Infinity;
+    const t = Math.max(0, Math.min(base + dir * dt, d - 0.001));
+    if (t !== vid.currentTime) {
+      const shown = new Promise(res => {
+        const to = setTimeout(res, 1000);
+        vid.addEventListener('seeked', () => { clearTimeout(to); res(); }, { once: true });
+      });
+      vid.currentTime = t;
+      await shown;
+      frameT = null;
+    }
+    view.reveal(vid.currentTime);
+  } finally { stepping = false; }
+}
+document.querySelectorAll('.transport .fstep').forEach(b => { b.onclick = () => frameStep(+b.dataset.step); });
+function showMute() {
+  const on = !vid.muted;
+  $('#muteBtn').textContent = on ? '🔊 音声オン' : '🔇 音声オフ';
+  $('#muteBtn').classList.toggle('on', on);
+  $('#muteBtn').setAttribute('aria-pressed', on);
+}
+$('#muteBtn').onclick = () => { vid.muted = !vid.muted; if (!vid.muted && vid.volume === 0) vid.volume = 1; };
+vid.addEventListener('volumechange', () => { showMute(); store.set('sound', !vid.muted); });
+vid.muted = !store.get('sound', false);
+showMute();
+// キーボード: [ ] で速さ、スペースで再生 / 一時停止、, . でコマ送り(文字を入力中は除く)
+addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' && !e.target.closest('button, a, video')) { e.preventDefault(); togglePlay(); return; }
+  if (e.key === ',' || e.key === '.') { e.preventDefault(); frameStep(e.key === '.' ? 1 : -1); return; }
+  const i = RATES.indexOf(curRate);
+  if (e.key === ']' && i < RATES.length - 1) { setRate(RATES[i + 1]); toast(`再生速度 ${RATES[i + 1]} 倍`); }
+  else if (e.key === '[' && i > 0) { setRate(RATES[i - 1]); toast(`再生速度 ${RATES[i - 1]} 倍`); }
+});
+const jump = dir => {
+  const list = state.preview >= 0 ? state.segs[state.preview] : union(enabledIdx().map(i => state.segs[i])).map(([s, e]) => ({ s, e }));
+  const t = vid.currentTime;
+  const g = dir > 0 ? list.find(x => x.s > t + .1) : [...list].reverse().find(x => x.s < t - 1);
+  if (g) { vid.currentTime = g.s; view.reveal(g.s); }
+};
+$('#prevSeg').onclick = () => jump(-1); $('#nextSeg').onclick = () => jump(1);
+
+// ---- タイムライン
+let tlDirty = true; const bases = [];
+const durOf = () => Object.values(state.dets)[0]?.duration || vid.duration || 0;
+// 3 本のタイムラインで共通の表示範囲(ホイールで拡大・ドラッグで移動)
+const view = new TimeView(durOf, () => { tlDirty = true; });
+const paintZoom = mountZoomUI(view, $('#zoomBar'), $('#tlOverview'), () => {
+  const idx = enabledIdx(), rh = 15 / Math.max(1, idx.length);
+  return idx.flatMap((i, n) => state.segs[i].map(g => ({ s: g.s, e: g.e, color: pcolor(i), y: n * rh, h: rh })));
+}, css);
+function paintTimelines() {
+  const dur = view.sync(), dpr = devicePixelRatio || 1;
+  document.querySelectorAll('.tlrow canvas').forEach(cv => {
+    const i = +cv.dataset.i, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+    let b = bases[i] || (bases[i] = document.createElement('canvas'));
+    if (cv.width !== w * dpr) { cv.width = b.width = w * dpr; cv.height = b.height = h * dpr; tlDirty = true; }
+    if (tlDirty || b.dirty) {
+      const c = b.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = css('--cut'); c.fillRect(0, 0, w, h);
+      const det = detOf(i), p = state.pats[i];
+      const x = t => view.x(t, w), vis = (a, e) => e >= view.start && a <= view.end;
+      if (dur && det && p.on) {
+        c.fillStyle = pcolor(i); c.globalAlpha = .8;
+        for (const g of state.segs[i]) if (vis(g.s, g.e)) c.fillRect(x(g.s), 0, Math.max(1, x(g.e) - x(g.s)), h);
+        c.globalAlpha = .9; c.fillStyle = '#fff';
+        const bw = Math.max(1, x(view.start + det.interval) - x(view.start) - (view.zoom > 4 ? 1 : 0));
+        for (const s of hits(det, p)) { if (!vis(s.t, s.t + det.interval)) continue;
+          c.fillStyle = s.kind === 'motion' ? 'rgba(0,0,0,.6)' : '#fff';
+          const bh = (h - 14) * s.best; c.fillRect(x(s.t), h - bh, bw, bh); }
+        c.globalAlpha = 1;
+      }
+      if (dur && i === enabledIdx()[0]) view.drawTicks(c, w, h, css('--text'));
+    }
+    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b, 0, 0);
+    if (dur) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = css('--play'); c.fillRect(view.x(vid.currentTime, w) - 1, 0, 2, h); }
+  });
+  tlDirty = false;
+  paintZoom(view.dur ? vid.currentTime : null);
+}
+const tlTime = (e, cv) => { const r = cv.getBoundingClientRect(); return Math.min(view.dur, Math.max(0, view.t(e.clientX - r.left, r.width))); };
+let hoverT;
+function showHover(e, cv) {
+  const t = tlTime(e, cv), hv = $('#hover'), wr = $('#tls').getBoundingClientRect(), r = cv.getBoundingClientRect();
+  hv.style.display = 'block';
+  hv.style.left = Math.min(wr.width - 114, Math.max(114, e.clientX - wr.left)) + 'px';
+  hv.style.bottom = (wr.bottom - r.top + 6) + 'px';
+  hv.querySelector('div').textContent = fmt(t);
+  clearTimeout(hoverT);
+  hoverT = setTimeout(() => { hv.querySelector('img').src = `/api/thumb/${encPath(state.path)}?t=${(Math.round(t * 2) / 2).toFixed(2)}&conf=9&w=220`; }, 60);
+}
+let lastCur = '';
+function highlight() {
+  const t = vid.currentTime; let key = '';
+  document.querySelectorAll('.seglist .it').forEach(it => {
+    const i = +it.dataset.p, g = state.segs[i].find(x => Math.abs(x.s - +it.dataset.s) < 1e-6);
+    const on = !!g && t >= g.s && t < g.e; it.classList.toggle('cur', on); if (on) key += it.dataset.p + it.dataset.s;
+  });
+  lastCur = key;
+}
+(function loop() { requestAnimationFrame(loop);
+  try { if (!vid.paused) view.follow(vid.currentTime);
+    drawOverlay(); previewStep(); paintTimelines(); highlight(); } catch (e) { console.error(e); } })();
+addEventListener('resize', () => { tlDirty = true; });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { tlDirty = true; });
+window.addEventListener('tp-theme', () => { tlDirty = true; });   // 詳細設定の画面の明るさ(0.9.202)
+
+// ================================================================ 本番に反映
+let adoptIdx = -1;
+function openAdopt(i) {
+  adoptIdx = i; const p = state.pats[i], prod = state.prod;
+  $('#adoptTitle').textContent = `パターン ${NAMES[i]} を本番に反映`;
+  $('#adoptList').innerHTML = SET_KEYS().map(k => {
+    const ch = String(prod[k]) !== String(p[k]) && +prod[k] !== +p[k];
+    return `<li class="${ch ? 'ch' : ''}">${ch ? '● ' : ''}${LABEL[k]}: ${esc(showVal(k, p[k]))}${ch ? `(今: ${esc(showVal(k, prod[k]))})` : ''}</li>`; }).join('')
+    + Object.entries(METHOD_OPTS).map(([k, o]) => {   // 解析の方法(本番の処理キュー欄の設定)
+      const name = v => (o.opts.find(([x]) => String(x) === String(v)) || [, v])[1];
+      const cur = state.method0?.[k], val = methodOf(p)[k], ch = String(cur) !== String(val);
+      return `<li class="${ch ? 'ch' : ''}">${ch ? '● ' : ''}${o.label}: ${esc(name(val))}${ch ? `(今: ${esc(name(cur))})` : ''}</li>`; }).join('');
+  const src = state.status[i]?.source;
+  $('#adoptDetRow').hidden = src !== 'compare';
+  $('#adoptDet').checked = src === 'compare';
+  $('#adoptDlg').showModal();
+}
+$('#adoptForm').addEventListener('submit', async e => {
+  if (e.submitter?.value !== 'ok') return;
+  e.preventDefault();
+  const p = state.pats[adoptIdx];
+  try {
+    state.prod = await post('/api/settings', pick(p, SET_KEYS()));
+    const m = methodOf(p);   // 解析の方法も本番(処理キュー欄)に反映
+    const r = await post('/api/workers', { accel: m.accel, keyframe: !!m.keyframe, hwdec: m.hwdec, chunk_min: +m.chunk_min });
+    state.method0 = { accel: r.accel ?? m.accel, keyframe: r.keyframe ?? m.keyframe, hwdec: r.hwdec ?? m.hwdec, chunk_min: r.chunk_min ?? m.chunk_min };
+    let msg = `パターン ${NAMES[adoptIdx]} の設定を本番に反映しました`;
+    if (!$('#adoptDetRow').hidden && $('#adoptDet').checked) {
+      await post('/api/compare/adopt', { path: state.path, analyze: aOf(p) });
+      state.dets = {};   // 本番/比較の割り当てが変わるので取り直す
+      msg += '(この動画の解析結果も置き換えました)';
+    }
+    $('#adoptDlg').close(); toast(msg);
+    renderPatterns(); refreshStatus();
+  } catch (err) { toast('エラー: ' + err.message); }
+});
+
+// ================================================================ 名前を付けて保存
+// パターンの値(解析・区間の設定)に名前を付けて保存する。書き出しの設定など比較画面に無い項目は
+// 今の本番の値を使う。本番で選んでいる設定や本番の値は変えない(本番の画面の「設定」から選べるようになる)
+// 保存した設定の一覧(各パターンの「設定を読込」と、上の「保存した設定」で使う)
+async function loadPresets(rerender = true) {
+  try { const r = await api('/api/presets'); state.presets = r.presets || {}; state.presetCur = r.current || null; } catch { state.presets = state.presets || {}; }
+  const sel = $('#presetMgrSel'), cur = sel.value, names = Object.keys(state.presets).sort((a, b) => a.localeCompare(b, 'ja'));
+  sel.innerHTML = names.length ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') : '<option value="">(まだありません)</option>';
+  if (names.includes(cur)) sel.value = cur;
+  $('#presetDelBtn').disabled = !names.length;
+  if (rerender && state.pats) renderPatterns();
+}
+// この動画に使う解析の設定の名前(0.9.116、ユーザー指定: 「保存した設定」で最初に選ばれているものを、この動画に当てはまる設定に)。
+// 設定適用のルールがオンなら、ルールで選ぶ設定(本番画面 index.html の matchPreset・サーバーの match_preset と同じ)。
+// ルールがオフ・当てはまらず既定も無いときは、本番画面で選んでいる設定
+async function presetForVideo(path) {
+  let rules = null;
+  try { rules = await api('/api/rules'); } catch {}
+  if (rules && rules.enabled && rules.analysis) {
+    const name = String(path || '').toLowerCase();
+    for (const r of rules.analysis.rules || []) if (r.match.trim() && name.includes(r.match.trim().toLowerCase())) return r.preset;
+    if (rules.analysis.default) return rules.analysis.default;
+  }
+  return state.presetCur;
+}
+async function markPresetFor(path) {
+  const want = await presetForVideo(path);
+  if (path !== state.path) return;   // 待つ間に別の動画に切り替わった
+  const sel = $('#presetMgrSel');
+  if (want && state.presets[want]) sel.value = want;
+}
+$('#presetDelBtn').onclick = async () => {
+  const name = $('#presetMgrSel').value;
+  if (!name || !confirm(`保存した設定「${name}」を削除しますか？(本番の値やパターンの値は変わりません)`)) return;
+  try { await post('/api/presets', { action: 'delete', name }); toast(`設定「${name}」を削除しました`); loadPresets(); }
+  catch (err) { toast('エラー: ' + err.message); }
+};
+addEventListener('focus', () => loadPresets());
+
+async function savePatternAs(i) {
+  const p = state.pats[i];
+  let list = {};
+  try { list = (await api('/api/presets')).presets || {}; } catch {}
+  const name = (prompt(`パターン ${NAMES[i]} の設定の名前(例: 屋外・玄関)`, '') || '').trim();
+  if (!name) return;
+  if (list[name] && !confirm(`「${name}」はすでにあります。パターン ${NAMES[i]} の値で上書きしますか？`)) return;
+  try {
+    const prod = await api('/api/settings');
+    await post('/api/presets', { action: 'save', name, select: false, settings: { ...prod, ...pick(p, SET_KEYS()) } });
+    toast(`パターン ${NAMES[i]} を設定「${name}」として保存しました(本番の画面の「設定」から選べます)`);
+    loadPresets();
+  } catch (err) { toast('エラー: ' + err.message); }
+}
+
+// ================================================================ 動画の選択・起動
+async function loadVideos() {
+  const tree = await api('/api/tree'), files = [];
+  (function walk(n) { n.files.forEach(f => files.push(f.path)); n.dirs.forEach(walk); })(tree);
+  state.files = files;
+  const sel = $('#videoSel');
+  sel.innerHTML = files.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  return files;
+}
+function selectVideo(path) {
+  state.path = path; state.dets = {}; state.status = []; state.segs = [[], [], []];
+  $('#videoSel').value = path;
+  history.replaceState(null, '', '/compare?path=' + encodeURIComponent(path));
+  vid.src = '/media/' + encPath(path);
+  document.title = '解析設定の比較 - ' + path.split('/').pop() + ' - 監視カメラデータ削減';
+  renderStatus(); afterChange(); refreshStatus();
+  markPresetFor(path);
+}
+$('#videoSel').onchange = e => selectVideo(e.target.value);
+
+(async function init() {
+  state.prod = await api('/api/settings');
+  try { TPSeg.setClassOff((await api('/api/config')).class_off); } catch {}   // 詳細設定の数えない種類(0.9.136。本番と同じ)
+  try { const qr = await api('/api/queue'); state.method0 = qr.method || null; state.gpuOk = !!qr.gpu?.available;
+    if (qr.hwdec_support) { state.hwdecOk = !!qr.hwdec_support.ok; state.hwdecReason = qr.hwdec_support.reason; } } catch {}
+  state.presets = {};
+  await loadPresets(false);
+  state.pats = store.get('cmp_patterns', null) || defaultPatterns(state.prod);
+  while (state.pats.length < 3) state.pats.push({ on: false, ...state.prod });
+  state.pats.forEach(p => { p.model = useModel(p.model); });   // 以前の YOLO11 のパターンは YOLO26 に(0.9.89)
+  for (const p of state.pats) { p.targets ??= 'p'; p.motion ??= 'off'; p.mthr ??= 0.02; p.conf_a ??= p.conf; p.conf_v ??= p.conf; p.still_v ??= false;
+    if (!p.method && state.method0) p.method = { ...state.method0 };
+    if (p.method && p.method.accel === 'gpu' && !state.gpuOk) p.method.accel = 'cpu'; }
+  renderPatterns();
+  const files = await loadVideos();
+  if (!files.length) { $('#noVideo').hidden = false; $('#body').hidden = true; return; }
+  const want = new URLSearchParams(location.search).get('path');
+  selectVideo(files.includes(want) ? want : files[0]);
+})();
+</script>
+<script>
+// 押した瞬間に輪を出す(0.9.75。CSS の tp-press。押すたびに最初から)
+addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (!b || b.disabled) return;
+  b.classList.remove('tp-press'); void b.offsetWidth; b.classList.add('tp-press');
+}, true);
+addEventListener('animationend', e => { if (e.animationName === 'tp-press') e.target.classList.remove('tp-press'); }, true);
+</script>
+</body>
+</html>

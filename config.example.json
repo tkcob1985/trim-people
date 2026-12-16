@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "model": "yolo26s.pt",
+    "interval": 1.0,
+    "imgsz": 480,
+    "conf": 0.35,
+    "minbox": 0.0,
+    "padb": 4.0,
+    "pada": 4.0,
+    "gap": 10.0,
+    "minseg": 0.0,
+    "copy": true,
+    "targets": "p",
+    "motion": "off",
+    "mthr": 0.02
+  },
+  "workers": 1,
+  "compare_workers": 1,
+  "export_first": true
+}

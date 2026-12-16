@@ -1,0 +1,195 @@
+<!doctype html>
+<!-- 監視カメラデータ削減  Copyright (C) 2026 karry(tkcob)
+     SPDX-License-Identifier: AGPL-3.0-or-later  (全文は LICENSE。このプログラムは無保証です) -->
+<!-- 変更履歴(0.9.46)。画面左上のバージョンを押すと別のタブで開く。内容は CHANGES.md の「変更の記録」(/api/changes) -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/static/font-size.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>変更履歴 — 監視カメラデータ削減</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #eef0f3; --line: #dde1e6;
+  --text: #1c2026; --muted: #69727d; --accent: #1f9d55; --accent-soft: #d6f2e1; --run: #2563eb; --run-soft: #dbe7fd;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --panel: #1a1e24; --panel-2: #222830; --line: #2e353f;
+    --text: #e6e9ed; --muted: #8b95a1; --accent: #34d399; --accent-soft: #123b2b; --run: #60a5fa; --run-soft: #17294a;
+  }
+}
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: calc(15px * var(--fs, 1))/1.7 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif; }
+html { scroll-padding-top: 16px; }
+/* 左にバージョンの一覧、右に記録(0.9.131、ユーザー指定「マニュアルみたいに」)。押すとその記録へ、スクロールに合わせて今の場所を明るく */
+.wrap { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 28px; max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+main { min-width: 0; max-width: 860px; }
+nav { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow: auto; font-size: calc(14px * var(--fs, 1)); }
+nav b { display: block; margin: 0 0 6px; font-size: calc(15px * var(--fs, 1)); }
+nav .d { display: block; margin: 8px 0 1px; padding: 0 8px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+nav a, nav a:visited { display: block; padding: 1px 8px 1px 16px; border-radius: 6px; color: var(--muted); text-decoration: none; font-variant-numeric: tabular-nums; }
+nav a:hover { background: var(--panel-2); color: var(--text); }
+nav a.on, nav a.on:visited { background: var(--run-soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--run); }
+nav a.now::after { content: " ●"; color: var(--accent); font-size: calc(10px * var(--fs, 1)); }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } nav { display: none; } }
+h1 { font-size: calc(24px * var(--fs, 1)); margin: 0 0 4px; }
+.lead { color: var(--muted); margin: 0 0 18px; font-size: calc(14px * var(--fs, 1)); }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; }
+.tools input { flex: 1; min-width: 200px; padding: 6px 10px; border: 1px solid var(--muted); border-radius: 6px;
+  background: var(--panel); color: inherit; font: inherit; }
+.tools button { padding: 6px 12px; border: 1px solid var(--muted); border-radius: 6px; background: var(--panel);
+  color: inherit; font: inherit; cursor: pointer; }
+.tools button:hover { border-color: var(--text); }
+.item { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 0 0 8px; }
+.item.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+/* 左の一覧で選んだ記録(0.9.132、ユーザー指定「これだとわかりやすく」): 青い太枠と薄い青の地。移った直前に一度光らせる */
+.item.picked, h2.picked { border-color: var(--run); box-shadow: 0 0 0 2px var(--run) inset; background: var(--run-soft); }
+h2.picked { border-radius: 8px; padding: 4px 10px; color: var(--text); }
+.item.picked.flash, h2.picked.flash { animation: pickflash 1.2s ease-out; }
+@keyframes pickflash { 0%, 30% { box-shadow: 0 0 0 2px var(--run) inset, 0 0 0 6px color-mix(in srgb, var(--run) 45%, transparent); }
+  100% { box-shadow: 0 0 0 2px var(--run) inset, 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .item.picked.flash, h2.picked.flash { animation: none; } }
+.head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ver { font-weight: 700; font-size: calc(16px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.date { color: var(--muted); font-size: calc(13px * var(--fs, 1)); }
+.badge { font-size: calc(12px * var(--fs, 1)); padding: 0 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sum { margin: 2px 0 0; }
+.items { margin: 4px 0 0; padding-left: 1.3em; }
+details { margin: 4px 0 0; }
+summary { cursor: pointer; color: var(--run); font-size: calc(13px * var(--fs, 1)); width: fit-content; }
+details .full { margin: 6px 0 0; padding: 8px 10px; background: var(--panel-2); border-radius: 6px; font-size: calc(14px * var(--fs, 1)); }
+code { font: calc(13px * var(--fs, 1)) ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel-2); padding: 0 4px; border-radius: 4px; }
+.full code { background: var(--panel); }
+h2 { font-size: calc(17px * var(--fs, 1)); margin: 28px 0 10px; color: var(--muted); }
+.empty { color: var(--muted); }
+/* 押した手ごたえ(0.9.75、ユーザー指定「押したのかがわかりにくい」): 押している間は少し沈んで暗くなり、
+   押した瞬間に青い輪が広がる(輪は script の tp-press。短く押しても見えるように) */
+button { transition: transform .08s, filter .08s, box-shadow .08s; }
+button:active:not(:disabled) { transform: translateY(1px) scale(.95); filter: brightness(.85); border-color: var(--run);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.35); transition-duration: 0s; }
+button.tp-press { animation: tp-press .4s ease-out; }
+@keyframes tp-press { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--run) 60%, transparent); }
+  to { box-shadow: 0 0 0 7px color-mix(in srgb, var(--run) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { button.tp-press { animation: none; } button:active:not(:disabled) { transform: none; } }
+</style>
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+<nav id="toc" aria-label="バージョンの一覧"><b>バージョン</b></nav>
+<main>
+  <h1>変更履歴</h1>
+  <p class="lead"><span id="lead">バージョンごとの変更点です(新しい順)。「詳しく」で、そのときの詳しい記録を開けます。</span><span id="now"></span></p>
+  <div class="tools">
+    <input id="q" type="search" placeholder="言葉で絞り込む(例: 早送り、破損、GPU)" aria-label="言葉で絞り込む">
+    <button id="openAll" type="button">すべて詳しく開く</button>
+  </div>
+  <div id="list"><p class="empty">読み込み中…</p></div>
+</main>
+</div>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// CHANGES.md の書き方のうち、`コード` と **太字** だけを表示に直す
+const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+let data = { version: '', entries: [] }, allOpen = false;
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const list = document.getElementById('list');
+  const hit = e => !q || (e.ver + ' ' + e.date + ' ' + e.detail).toLowerCase().includes(q);
+  const card = e => {
+    const more = e.detail !== e.summary;
+    return `<div class="item${e.ver && e.ver === data.version ? ' cur' : ''}"${e.id ? ` id="${esc(e.id)}"` : ''}>
+      <div class="head">${e.ver ? `<span class="ver">${esc(e.ver)}</span>` : ''}<span class="date">${esc(e.date)}${e.where ? `(${esc(e.where)})` : ''}</span>${e.ver && e.ver === data.version ? '<span class="badge">いまのバージョン</span>' : ''}</div>
+      <div class="sum">${fmt(e.summary)}</div>
+      ${more ? `<details${allOpen ? ' open' : ''}><summary>詳しく</summary><div class="full">${fmt(e.detail)}</div></details>` : ''}
+    </div>`;
+  };
+  // 公開版(CHANGELOG.md。0.9.133): 公開した版ごとに、前に公開した版からの変更をまとめた箇条書き。番号の無い見出し(次の公開版)も並べる
+  const pub = data.kind === 'public';
+  if (pub) data.entries.forEach((e, i) => { e.id = 'r' + i; e.label = e.ver || e.title; });
+  else data.entries.forEach(e => { e.id = e.ver ? 'v' + e.ver : ''; e.label = e.ver; });
+  const pcard = e => `<div class="item${e.ver && e.ver === data.version ? ' cur' : ''}" id="${esc(e.id)}">
+      <div class="head"><span class="ver">${esc(e.label)}</span>${e.date ? `<span class="date">${esc(e.date)}</span>` : ''}${e.ver && e.ver === data.version ? '<span class="badge">いまのバージョン</span>' : ''}</div>
+      ${e.summary ? `<div class="sum">${fmt(e.summary)}</div>` : ''}
+      ${e.items.length ? `<ul class="items">${e.items.map(t => `<li>${fmt(t)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  const hitP = e => !q || (e.label + ' ' + e.date + ' ' + e.summary + ' ' + e.detail).toLowerCase().includes(q);
+  const withVer = data.entries.filter(e => pub ? hitP(e) : e.ver && hit(e)), older = pub ? [] : data.entries.filter(e => !e.ver && hit(e));
+  let html = withVer.map(pub ? pcard : card).join('');
+  if (older.length) html += `<h2 id="older">バージョンを付ける前の記録</h2>` + older.map(card).join('');
+  list.innerHTML = html || '<p class="empty">当てはまる記録がありません。</p>';
+  // 左の一覧(絞り込んだ記録だけ。日付ごとに見出し)
+  let nav = '<b>バージョン</b>', day = '';
+  for (const e of withVer) {
+    if (e.date && e.date !== day) { day = e.date; nav += `<span class="d">${esc(day)}</span>`; }
+    nav += `<a href="#${esc(e.id)}"${e.ver && e.ver === data.version ? ' class="now" title="いまのバージョン"' : ''}>${esc(e.label)}</a>`;
+  }
+  if (older.length) nav += `<span class="d">それより前</span><a href="#older">バージョン前</a>`;
+  toc.innerHTML = nav;
+  if (typeof markPicked === 'function') markPicked();
+  updateToc();
+}
+const toc = document.getElementById('toc');
+// 今見ている記録を左の一覧で明るくする(画面のいちばん上にある記録。記録は短いので、マニュアルの「上から 1/4」だと次の記録を指してしまう)。
+// 一覧で押した記録は、自分でスクロールするまでそれを明るくする(いちばん下の方の記録は上まで来ないため)
+function updateToc() {
+  const links = [...toc.querySelectorAll('a')];
+  if (!links.length) return;
+  const line = 40;
+  let cur = links[0];
+  for (const a of links) {
+    const el = document.getElementById(a.getAttribute('href').slice(1));
+    if (!el) continue;
+    if (el.getBoundingClientRect().top <= line) cur = a; else break;   // 記録は上から順に並んでいる
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = links[links.length - 1];
+  if (picked && document.getElementById(picked.getAttribute('href').slice(1)) && toc.contains(picked)) cur = picked;
+  for (const a of links) a.classList.toggle('on', a === cur);
+  const n = toc.getBoundingClientRect(), r = cur.getBoundingClientRect();   // 一覧が長くて隠れていたら、見える所まで動かす
+  if (r.top < n.top + 30 || r.bottom > n.bottom - 10) toc.scrollTop += r.top - n.top - n.height / 3;
+}
+let tocRaf = 0, picked = null;
+toc.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { picked = a; markPicked(a.getAttribute('href').slice(1)); setTimeout(updateToc, 50); } });
+// 選んだ記録の枠を青く(別の記録を選ぶまで残す。絞り込みで描き直しても残す)
+let pickedId = '';
+function markPicked(id) {
+  pickedId = id || pickedId;
+  document.querySelectorAll('.picked').forEach(el => el.classList.remove('picked', 'flash'));
+  const el = pickedId && document.getElementById(pickedId);
+  if (!el) return;
+  el.classList.add('picked');
+  if (id) { void el.offsetWidth; el.classList.add('flash'); }
+}
+for (const ev of ['wheel', 'keydown', 'touchmove', 'mousedown']) addEventListener(ev, e => { if (!(e.target instanceof Node && toc.contains(e.target))) picked = null; }, { passive: true });
+addEventListener('scroll', () => { if (!tocRaf) tocRaf = requestAnimationFrame(() => { tocRaf = 0; updateToc(); }); }, { passive: true });
+addEventListener('resize', () => updateToc());
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('openAll').onclick = e => {
+  allOpen = !allOpen;
+  e.target.textContent = allOpen ? 'すべて閉じる' : 'すべて詳しく開く';
+  render();
+};
+fetch('/api/changes').then(r => r.json()).then(d => {
+  data = d;
+  if (d.version) document.getElementById('now').textContent = `いまのバージョンは ${d.version} です。`;
+  if (d.kind === 'public') {   // 公開版は版ごとのまとめを全部見せるので「詳しく」は無い
+    document.getElementById('lead').textContent = '公開した版ごとの変更点です(新しい順)。前に公開した版からの変更をまとめています。';
+    document.getElementById('openAll').hidden = true;
+  }
+  render();
+}).catch(() => { document.getElementById('list').innerHTML = '<p class="empty">読み込めませんでした。サーバーが動いているか確かめてください。</p>'; });
+</script>
+<script>
+// 押した瞬間に輪を出す(0.9.75。CSS の tp-press。押すたびに最初から)
+addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (!b || b.disabled) return;
+  b.classList.remove('tp-press'); void b.offsetWidth; b.classList.add('tp-press');
+}, true);
+addEventListener('animationend', e => { if (e.animationName === 'tp-press') e.target.classList.remove('tp-press'); }, true);
+</script>
+</body>
+</html>

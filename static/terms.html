@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- 監視カメラデータ削減  Copyright (C) 2026 karry(tkcob)
+     SPDX-License-Identifier: AGPL-3.0-or-later  (全文は LICENSE。このプログラムは無保証です) -->
+<!-- 利用規約(0.9.49)。初めて開いたときに本番画面で同意を求め(この #terms の中身をそのまま表示)、
+     同意したあとも画面左上の「利用規約」・マニュアルからいつでも見られる。
+     内容を変えたら data-version を 1 上げる(同意した版より新しいと、次に開いたときにもう一度同意を求める) -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/static/font-size.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>利用規約 — 監視カメラデータ削減</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --line: #dde1e6; --text: #1c2026; --muted: #69727d;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111418; --panel: #1a1e24; --line: #2e353f; --text: #e6e9ed; --muted: #8b95a1; }
+}
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: calc(15px * var(--fs, 1))/1.8 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+#terms { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 24px 20px; }
+#terms h1 { font-size: calc(22px * var(--fs, 1)); margin: 14px 0 2px; }
+#terms .edition { color: var(--muted); font-size: calc(13px * var(--fs, 1)); margin: 0 0 12px; }
+#terms h2 { font-size: calc(16px * var(--fs, 1)); margin: 20px 0 4px; }
+#terms p, #terms ul { margin: 4px 0; }
+#terms ul { padding-left: 1.4em; }
+.agreed { color: var(--muted); font-size: calc(13px * var(--fs, 1)); margin: 12px 4px 0; }
+</style>
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<main>
+<article id="terms" data-version="3">
+  <h1>利用規約</h1>
+  <p class="edition">第 3 版・2026 年 12 月 16 日(第 1 版・2026 年 12 月 1 日)</p>
+  <p>「監視カメラデータ削減」(trim-people。以下「本ソフト」)を使う前に、次の内容をお読みください。「同意して使う」を押した時点で、この規約に同意したものとします。</p>
+
+  <h2>1. 本ソフトについて</h2>
+  <p>本ソフトは、監視カメラの録画から人(設定によっては動物・乗り物も)が映っている場面を AI で見つけ、映っていない場面を取り除くか早送りにして、録画を短くするためのソフトです。作者は karry(tkcob)(以下「作者」)です。</p>
+
+  <h2>2. 結果を保証しないこと</h2>
+  <ul>
+    <li>本ソフトが書き出す動画が正常であること(最後まで再生できる、映像と音声がずれない、壊れていない、など)は保証しません。</li>
+    <li>AI による人の検出は完全ではありません。<b>人が映っている場面を見落として削除する</b>ことや、人以外を人と見誤ることがあります。</li>
+    <li>防犯、証拠の確保、人の安全の確認などの大事な目的では、<b>本ソフトの結果だけに頼らず、元の録画も確かめてください</b>。</li>
+    <li>壊れた録画では、壊れた部分を取り除いたり、前後のコマで埋めたりするため、書き出した動画が元の録画と同じにならないことがあります。</li>
+    <li>解析や書き出しにかかる時間、動作する PC の種類についても保証しません。</li>
+  </ul>
+
+  <h2>3. 責任を負わないこと</h2>
+  <p>本ソフトを使ったこと、または使えなかったことによって生じたいかなる損害(録画やデータの消失・破損、必要な場面の見落とし、PC の不具合、業務への影響などを含みます)について、作者は、作者に故意または重大な過失がある場合を除き、責任を負いません。</p>
+
+  <h2>4. 修正・サポートの義務がないこと</h2>
+  <p>作者には、本ソフトの不具合を直す義務、機能を追加・変更する義務、問い合わせに答える義務、本ソフトを今後も提供し続ける義務はありません。</p>
+
+  <h2>5. 元の録画の保管</h2>
+  <ul>
+    <li>本ソフトは元の録画を消しません。ただし、書き出した動画だけを残して元の録画を消すと、取り除かれた場面は二度と見られません。</li>
+    <li><b>大事な録画は、書き出した動画を確かめるまで元の録画を残しておいてください。</b></li>
+    <li>書き出しの設定によっては、以前に書き出したファイルを同じ名前で上書きします。</li>
+  </ul>
+
+  <h2>6. 映像の取り扱い</h2>
+  <p>録画には人の姿や声など、個人を特定できる情報が含まれます。録画とその書き出した動画は、使う人の責任で、法令(個人情報の保護に関する法律など)や所属する組織の決まりに従って扱ってください。</p>
+
+  <h2>7. 通信と情報の取り扱い</h2>
+  <ul>
+    <li>本ソフトは、録画・解析結果・設定・動作の記録(ログ)を、作者や外部のサービスに送りません。解析と書き出しは、使っている PC の中で行います。</li>
+    <li>本ソフトがインターネットを使うのは、準備のときの部品のダウンロード、AI のモデルのダウンロード、新しいバージョンの確認のときです。新しいバージョンの確認は、詳細設定で止められます。</li>
+    <li>これらの通信では、ふつうの Web ページを見るときと同じように、IP アドレスなどが配布元(GitHub など)に伝わります。</li>
+  </ul>
+
+  <h2>8. ライセンス</h2>
+  <ul>
+    <li>本ソフトは GNU Affero General Public License v3.0(AGPL-3.0)またはそれ以降のバージョンで公開しています。</li>
+    <li>本ソフトが使っている部品(Ultralytics YOLO、FFmpeg、OpenCV など)には、それぞれのライセンスが適用されます。</li>
+    <li>この規約は、これらのライセンスで認められた使い方を制限するものではありません。本ソフトの使用・改造・配布の条件について、この規約と AGPL-3.0 の内容が食い違うときは、AGPL-3.0 を優先します。</li>
+  </ul>
+
+  <h2>9. 規約の変更</h2>
+  <p>この規約は予告なく変更することがあります。変更した場合は、新しい規約の入ったバージョンを初めて開いたときに、改めて同意をお願いします。</p>
+</article>
+<p class="agreed" id="agreed"></p>
+</main>
+<script>
+// 同意した日を下に出す(この PC で同意していれば)
+fetch('/api/config').then(r => r.json()).then(c => {
+  const t = c.terms;
+  if (t && t.agreed_at && !t.need)
+    document.getElementById('agreed').textContent = `この PC では ${new Date(t.agreed_at * 1000).toLocaleString('ja-JP')} に同意済みです。`;
+}).catch(() => {});
+</script>
+</body>
+</html>
