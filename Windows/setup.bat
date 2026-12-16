@@ -57,7 +57,6 @@ echo.
 if defined OLDPY call :pynote
 if defined OLDVENV call :venvnote
 echo Setup finished. Double-click start.bat to launch.
-echo (NVIDIA GPU only: install the CUDA build of PyTorch - see SPEC.md 9.2)
 pause
 exit /b 0
 :loadfail

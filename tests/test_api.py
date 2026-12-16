@@ -1357,6 +1357,13 @@ class TestSetupScript(unittest.TestCase):
                 self.assertTrue(c.stat().st_mode & stat.S_IXUSR, f"{name}.command に実行できる印が無い")
         self.assertIn("chmod +x Mac/*.command", (base / "Mac" / "setup.command").read_text(encoding="utf-8"))
 
+    def test_launch_files_do_not_point_to_dev_docs(self):
+        """準備・起動のファイルは、公開版に無い開発用の文書(SPEC.md)を案内しない(0.9.224)。"""
+        files = [f for d in ("Windows", "Mac") for f in (Path(srv.BASE) / d).iterdir() if f.suffix in (".bat", ".command")]
+        self.assertTrue(files)
+        for f in files:
+            self.assertNotIn("SPEC.md", f.read_text(encoding="utf-8"), f.name)
+
     def test_start_opens_given_port(self):
         """start.bat / start.command は、--port で指定した番号の画面を開く(0.9.224)。無ければ 8765。"""
         win = sys.platform == "win32"
