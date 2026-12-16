@@ -4537,6 +4537,11 @@ def main():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
         s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        # 0.9.225: Mac では前のサーバーが閉じた接続が TIME_WAIT で約 30 秒残り、REUSEADDR が無いと
+        # 「使用中」になって画面からの再起動が 10 秒待って失敗していた。動いているサーバー(LISTEN)が
+        # あるときは REUSEADDR があっても断られるので、二重起動の防止はそのまま効く
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     t_start = time.time()
     for i in range(20):              # 画面から再起動した直後は前のサーバーの終了を少し待つ
         try:

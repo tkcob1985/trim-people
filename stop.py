@@ -41,8 +41,20 @@ def server_procs(port: "int | None") -> list[psutil.Process]:
     """止める対象(app.py の本体と、それを起動した .venv の python)。"""
     found: dict[int, psutil.Process] = {}
     if port is not None:
-        pids = {c.pid for c in psutil.net_connections("tcp")
-                if c.status == psutil.CONN_LISTEN and c.laddr and c.laddr.port == port and c.pid}
+        def listens(conns) -> bool:
+            return any(c.status == psutil.CONN_LISTEN and c.laddr and c.laddr.port == port for c in conns)
+        try:
+            pids = {c.pid for c in psutil.net_connections("tcp") if c.pid and listens([c])}
+        except psutil.AccessDenied:
+            # 0.9.225: Mac では PC 全体の接続の一覧に管理者の権限が要り、他のユーザーのプロセスがあると断られる
+            # (--port で止められなかった)。自分の python のプロセスだけを 1 つずつ調べる
+            pids = set()
+            for p in psutil.process_iter(["name"]):
+                try:
+                    if "python" in (p.info["name"] or "").lower() and listens(p.net_connections("tcp")):
+                        pids.add(p.pid)
+                except psutil.Error:
+                    pass
         cands = [psutil.Process(pid) for pid in pids]
     else:
         cands = []

@@ -1385,6 +1385,59 @@ class TestSetupScript(unittest.TestCase):
                 if args:
                     self.assertIn(args[-1], r.stdout)      # サーバーに渡す引数はそのまま
 
+    def test_port_check_allows_time_wait(self):
+        """起動時のポートの確かめ(0.9.225): Mac では前のサーバーの接続が TIME_WAIT で約 30 秒残り、REUSEADDR が無いと
+        画面からの再起動が失敗していた。Windows 以外は REUSEADDR を付け、それでも動いているサーバー(LISTEN)は断られること。"""
+        import socket
+        src = (Path(srv.BASE) / "app.py").read_text(encoding="utf-8")
+        main = src[src.index("def main():"):]
+        self.assertIn("SO_EXCLUSIVEADDRUSE", main)
+        self.assertIn("socket.SO_REUSEADDR", main[:main.index("s.bind(")])
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            return   # Windows は SO_EXCLUSIVEADDRUSE のまま(TIME_WAIT の振る舞いが違う)
+
+        def try_bind(port):
+            t = socket.socket()
+            t.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                t.bind(("127.0.0.1", port))
+                return True
+            except OSError:
+                return False
+            finally:
+                t.close()
+        s = socket.socket()
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        c = socket.create_connection(("127.0.0.1", port))
+        a, _ = s.accept()
+        self.assertFalse(try_bind(port))      # 動いているサーバーがあれば断られる(二重起動の防止)
+        a.close(); s.close(); time.sleep(0.2); c.close()   # サーバー側が先に閉じる → サーバー側に TIME_WAIT
+        self.assertTrue(try_bind(port))       # TIME_WAIT だけなら使える
+
+    def test_stop_port_without_admin(self):
+        """stop.py --port(0.9.225): Mac では PC 全体の接続の一覧(psutil.net_connections)が管理者でないと断られる。
+        そのときは自分の python のプロセスを 1 つずつ調べて、そのポートで待ち受けているサーバーを見つけること。"""
+        import importlib.util
+        from unittest import mock
+        import psutil
+        spec = importlib.util.spec_from_file_location("tp_stop", Path(srv.BASE) / "stop.py")
+        stop = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stop)
+        p = subprocess.Popen([sys.executable, "-c",
+                              "import socket,sys,time\ns=socket.socket();s.bind(('127.0.0.1',0));s.listen()\n"
+                              "print(s.getsockname()[1],flush=True)\ntime.sleep(60)"],
+                             stdout=subprocess.PIPE, text=True)
+        try:
+            port = int(p.stdout.readline())
+            with mock.patch.object(psutil, "net_connections", side_effect=psutil.AccessDenied()):
+                pids = {q.pid for q in stop.server_procs(port)}
+            self.assertIn(p.pid, pids)
+        finally:
+            p.kill(); p.wait()
+
     def test_start_checks_venv_python(self):
         """start・stop(0.9.153): .venv を作った Python が消えていたら、起動の前(ブラウザを開く前)に気づいて直し方を出す。"""
         for name in ("start.bat", "stop.bat"):
